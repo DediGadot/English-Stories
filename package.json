@@ -1,0 +1,15 @@
+{
+  "name": "english-stories",
+  "version": "1.0.0",
+  "description": "An interactive web application that generates age-appropriate English stories and provides Hebrew translations for individual words, designed to help users learn Hebrew through engaging storytelling.",
+  "main": "e2e-tests.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "^1.55.1"
+  }
+}

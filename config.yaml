@@ -1,0 +1,285 @@
+# English Stories Application Configuration
+# Single source of truth for all application parameters
+# No magic numbers in code - everything configurable here
+
+# Application metadata
+app:
+  name: "English Stories"
+  version: "1.0.0"
+  description: "AI-powered English story generator with Hebrew translation"
+
+# Server configuration with dynamic port allocation
+server:
+  backend:
+    host: "0.0.0.0"  # Bind to all interfaces for global access
+    port: 0  # 0 = dynamic allocation, will find available port
+    min_port: 5000
+    max_port: 5999
+    debug: true
+    threaded: true
+    max_retries: 5
+
+  frontend:
+    host: "0.0.0.0"  # Bind to all interfaces for global access
+    port: 0  # 0 = dynamic allocation, will find available port
+    min_port: 3000
+    max_port: 3999
+    max_retries: 5
+
+# Database configuration
+database:
+  type: "sqlite"
+  path: "database/stories.db"
+  echo: false  # Set to true for SQL debugging
+  pool_size: 10
+  max_overflow: 20
+  pool_timeout: 30
+  pool_recycle: 3600
+
+  # Connection settings
+  check_same_thread: false
+  timeout: 20
+
+# OpenAI service configuration
+openai:
+  api_key: "${OPENAI_API_KEY}"  # Environment variable
+  model: "gpt-3.5-turbo"
+  temperature: 0.7
+  max_tokens_multiplier: 1.2  # Multiply base tokens by this factor
+
+  # Retry configuration
+  max_retries: 3
+  retry_delay_base: 1.0  # Base delay in seconds
+  retry_delay_multiplier: 2.0  # Exponential backoff multiplier
+  timeout: 30
+
+  # Rate limiting
+  requests_per_minute: 50
+  burst_requests: 10
+
+# Story generation parameters
+story_generation:
+  # Word count ranges by age group
+  word_count_by_age:
+    3: {min: 50, max: 100}
+    4: {min: 60, max: 120}
+    5: {min: 70, max: 140}
+    6: {min: 80, max: 160}
+    7: {min: 90, max: 180}
+    8: {min: 100, max: 200}
+    9: {min: 120, max: 240}
+    10: {min: 140, max: 280}
+    11: {min: 160, max: 320}
+    12: {min: 180, max: 360}
+    13: {min: 200, max: 400}
+    14: {min: 250, max: 450}
+    15: {min: 300, max: 500}
+    16: {min: 350, max: 550}
+    default: {min: 300, max: 500}
+
+  # Content safety parameters
+  content_safety:
+    enable_filtering: true
+    forbidden_topics: ["violence", "adult content", "political", "religious controversy"]
+    educational_focus: true
+    age_appropriate_language: true
+
+  # Generation parameters
+  cache_enabled: true
+  cache_ttl: 3600  # 1 hour in seconds
+
+# Translation service configuration
+translation:
+  target_language: "Hebrew"
+  target_language_code: "he"
+
+  # Cache configuration
+  cache_enabled: true
+  cache_ttl: 86400  # 24 hours in seconds
+  cache_max_entries: 10000
+
+  # Input validation
+  max_word_length: 50
+  min_word_length: 1
+  allowed_characters: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'-"
+
+  # Translation parameters
+  context_aware: true
+  include_pronunciation: false
+
+# User interface configuration
+ui:
+  # Theme settings
+  theme:
+    primary_color: "#2196F3"
+    secondary_color: "#FFC107"
+    background_color: "#FAFAFA"
+    text_color: "#212121"
+    error_color: "#F44336"
+    success_color: "#4CAF50"
+
+  # Form validation
+  topic:
+    min_length: 2
+    max_length: 100
+    required: true
+
+  age:
+    min_value: 3
+    max_value: 99
+    required: true
+
+  # Animation settings
+  animations:
+    enabled: true
+    duration_fast: 200
+    duration_normal: 300
+    duration_slow: 500
+
+  # Accessibility
+  accessibility:
+    high_contrast_mode: false
+    font_size_multiplier: 1.0
+    keyboard_navigation: true
+    screen_reader_support: true
+
+# API configuration
+api:
+  # Request/response settings
+  request_timeout: 30
+  max_request_size: 1048576  # 1MB
+
+  # CORS settings
+  cors:
+    enabled: true
+    origins: ["*"]  # Allow all origins for global access
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+    headers: ["Content-Type", "Authorization"]
+
+  # Rate limiting
+  rate_limiting:
+    enabled: true
+    requests_per_minute: 100
+    burst_requests: 20
+
+  # Response formats
+  pagination:
+    default_page_size: 20
+    max_page_size: 100
+
+# Logging configuration
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+  # File logging
+  file_logging:
+    enabled: true
+    path: "logs/app.log"
+    max_size: 10485760  # 10MB
+    backup_count: 5
+    rotation: "daily"
+
+  # Console logging
+  console_logging:
+    enabled: true
+    colored: true
+
+  # Log levels by component
+  loggers:
+    backend: "INFO"
+    frontend: "INFO"
+    openai_service: "INFO"
+    database: "WARNING"
+    translation: "INFO"
+
+# Development settings
+development:
+  # Hot reload
+  hot_reload:
+    backend: true
+    frontend: true
+
+  # Debug settings
+  debug_mode: true
+  verbose_errors: true
+
+  # Mock services (for development without API keys)
+  mock_services:
+    openai: false
+    translation: false
+
+# Production settings
+production:
+  debug_mode: false
+  verbose_errors: false
+
+  # Security settings
+  security:
+    secret_key: "${SECRET_KEY}"
+    ssl_required: false
+    secure_cookies: true
+
+  # Performance settings
+  performance:
+    gzip_compression: true
+    static_file_caching: true
+    cache_control_max_age: 86400
+
+# Testing configuration
+testing:
+  # Test database
+  database:
+    type: "sqlite"
+    path: ":memory:"
+
+  # Mock settings
+  mock_openai: true
+  mock_delays: false
+
+  # Test data
+  fixtures:
+    load_sample_data: true
+    sample_stories_count: 5
+
+  # Performance thresholds
+  performance_thresholds:
+    story_generation_max_time: 2.0  # seconds
+    translation_max_time: 1.0  # seconds
+    api_response_max_time: 0.5  # seconds
+    cache_lookup_max_time: 0.1  # seconds
+
+# Monitoring and health checks
+monitoring:
+  health_check:
+    enabled: true
+    endpoint: "/health"
+    interval: 30  # seconds
+
+  metrics:
+    enabled: true
+    endpoint: "/metrics"
+
+  # Alert thresholds
+  alerts:
+    response_time_threshold: 5.0  # seconds
+    error_rate_threshold: 0.05  # 5%
+    memory_usage_threshold: 0.9  # 90%
+
+# Backup and maintenance
+maintenance:
+  # Database maintenance
+  database_backup:
+    enabled: true
+    interval: 86400  # daily
+    retention_days: 30
+
+  # Log cleanup
+  log_cleanup:
+    enabled: true
+    retention_days: 7
+
+  # Cache cleanup
+  cache_cleanup:
+    enabled: true
+    interval: 3600  # hourly

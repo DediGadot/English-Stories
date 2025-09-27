@@ -1,0 +1,427 @@
+"""
+Stories API Endpoints
+
+RESTful API for story creation, retrieval, and management.
+All parameters from configuration, proper error handling.
+"""
+
+import logging
+from typing import Any, Dict
+
+from flask import Blueprint, current_app, jsonify, request
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from backend.config import get_config
+from backend.models import Story
+from backend.services.openai_service import OpenAIError, OpenAIService
+
+logger = logging.getLogger(__name__)
+
+stories_bp = Blueprint("stories", __name__)
+
+
+def get_db_session() -> Session:
+    """Get database session from app context"""
+    return current_app.db_manager.get_session()
+
+
+def validate_story_request(data: Dict[str, Any]) -> tuple[str, int]:
+    """
+    Validate story creation request
+
+    Args:
+        data: Request data
+
+    Returns:
+        Tuple of (topic, age)
+
+    Raises:
+        ValueError: On validation failure
+    """
+    if not isinstance(data, dict):
+        raise ValueError("Request body must be JSON object")
+
+    topic = data.get("topic")
+    age = data.get("age")
+
+    if not topic:
+        raise ValueError("Topic is required")
+
+    if not age:
+        raise ValueError("Age is required")
+
+    if not isinstance(topic, str):
+        raise ValueError("Topic must be a string")
+
+    if not isinstance(age, int):
+        raise ValueError("Age must be an integer")
+
+    topic = topic.strip()
+    if not topic:
+        raise ValueError("Topic cannot be empty")
+
+    # Validate against configuration
+    config = get_config()
+    ui_config = config.get("ui", {})
+
+    topic_config = ui_config.get("topic", {})
+    min_length = topic_config.get("min_length", 2)
+    max_length = topic_config.get("max_length", 100)
+
+    if len(topic) < min_length:
+        raise ValueError(f"Topic must be at least {min_length} characters")
+
+    if len(topic) > max_length:
+        raise ValueError(f"Topic must be no more than {max_length} characters")
+
+    age_config = ui_config.get("age", {})
+    min_age = age_config.get("min_value", 3)
+    max_age = age_config.get("max_value", 99)
+
+    if age < min_age:
+        raise ValueError(f"Age must be at least {min_age}")
+
+    if age > max_age:
+        raise ValueError(f"Age must be no more than {max_age}")
+
+    return topic, age
+
+
+@stories_bp.route("/stories", methods=["POST"])
+def create_story():
+    """Create a new story"""
+    try:
+        # Validate request
+        if not request.is_json:
+            return jsonify({"error": "Content-Type must be application/json"}), 400
+
+        data = request.get_json()
+        if not data:
+            return jsonify({"error": "Request body is required"}), 400
+
+        # Validate input
+        try:
+            topic, age = validate_story_request(data)
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
+
+        logger.info(f"Creating story for topic '{topic}', age {age}")
+
+        # Generate story using OpenAI
+        try:
+            openai_service = OpenAIService()
+            story_content = openai_service.generate_story(topic, age)
+        except OpenAIError as e:
+            logger.error(f"OpenAI error: {e}")
+            error_message = str(e)
+
+            # Map specific errors to HTTP status codes
+            if "rate limit" in error_message.lower():
+                return (
+                    jsonify(
+                        {
+                            "error": "Rate limit exceeded",
+                            "message": "Too many requests. Please try again later.",
+                        }
+                    ),
+                    429,
+                )
+            elif (
+                "authentication" in error_message.lower()
+                or "api key" in error_message.lower()
+            ):
+                return (
+                    jsonify(
+                        {
+                            "error": "Service configuration error",
+                            "message": (
+                                "Story generation service temporarily unavailable"
+                            ),
+                        }
+                    ),
+                    502,
+                )
+            elif "timeout" in error_message.lower():
+                return (
+                    jsonify(
+                        {
+                            "error": "Request timeout",
+                            "message": (
+                                "Story generation took too long. Please try again."
+                            ),
+                        }
+                    ),
+                    503,
+                )
+            else:
+                return (
+                    jsonify(
+                        {
+                            "error": "Story generation failed",
+                            "message": "Unable to generate story. Please try again.",
+                        }
+                    ),
+                    502,
+                )
+
+        # Save story to database
+        try:
+            with get_db_session() as session:
+                story = Story(topic=topic, age=age, content=story_content)
+                session.add(story)
+                session.commit()
+                session.refresh(story)
+
+                result = story.to_dict()
+
+            logger.info(
+                (
+                    f"Story created successfully: ID {story.id}, "
+                    f"{len(story_content.split())} words"
+                )
+            )
+            return jsonify(result), 201
+
+        except SQLAlchemyError as e:
+            logger.error(f"Database error: {e}")
+            return (
+                jsonify({"error": "Database error", "message": "Failed to save story"}),
+                500,
+            )
+
+    except Exception as e:
+        logger.error(f"Unexpected error in create_story: {e}")
+        return (
+            jsonify(
+                {
+                    "error": "Internal server error",
+                    "message": "An unexpected error occurred",
+                }
+            ),
+            500,
+        )
+
+
+@stories_bp.route("/stories/<int:story_id>", methods=["GET"])
+def get_story(story_id: int):
+    """Get a specific story by ID"""
+    try:
+        if story_id <= 0:
+            return jsonify({"error": "Invalid story ID"}), 400
+
+        with get_db_session() as session:
+            story = session.query(Story).filter(Story.id == story_id).first()
+
+            if not story:
+                return (
+                    jsonify(
+                        {
+                            "error": "Story not found",
+                            "message": f"No story found with ID {story_id}",
+                        }
+                    ),
+                    404,
+                )
+
+            result = story.to_dict()
+
+        logger.info(f"Retrieved story {story_id}")
+        return jsonify(result), 200
+
+    except SQLAlchemyError as e:
+        logger.error(f"Database error: {e}")
+        return (
+            jsonify({"error": "Database error", "message": "Failed to retrieve story"}),
+            500,
+        )
+
+    except Exception as e:
+        logger.error(f"Unexpected error in get_story: {e}")
+        return (
+            jsonify(
+                {
+                    "error": "Internal server error",
+                    "message": "An unexpected error occurred",
+                }
+            ),
+            500,
+        )
+
+
+@stories_bp.route("/stories", methods=["GET"])
+def list_stories():
+    """List stories with pagination"""
+    try:
+        # Get pagination parameters
+        config = get_config()
+        pagination_config = config.get("api.pagination", {})
+
+        default_page_size = pagination_config.get("default_page_size", 20)
+        max_page_size = pagination_config.get("max_page_size", 100)
+
+        page = request.args.get("page", 1, type=int)
+        limit = request.args.get("limit", default_page_size, type=int)
+
+        # Validate pagination parameters
+        if page < 1:
+            return jsonify({"error": "Page must be >= 1"}), 400
+
+        if limit < 1:
+            return jsonify({"error": "Limit must be >= 1"}), 400
+
+        if limit > max_page_size:
+            return jsonify({"error": f"Limit must be <= {max_page_size}"}), 400
+
+        # Optional filtering
+        age_filter = request.args.get("age", type=int)
+        topic_filter = request.args.get("topic", type=str)
+
+        with get_db_session() as session:
+            query = session.query(Story)
+
+            # Apply filters
+            if age_filter is not None:
+                if age_filter < 3 or age_filter > 99:
+                    return (
+                        jsonify({"error": "Age filter must be between 3 and 99"}),
+                        400,
+                    )
+                query = query.filter(Story.age == age_filter)
+
+            if topic_filter:
+                topic_filter = topic_filter.strip()
+                if topic_filter:
+                    query = query.filter(Story.topic.ilike(f"%{topic_filter}%"))
+
+            # Get total count for pagination metadata
+            total_count = query.count()
+
+            # Apply pagination
+            offset = (page - 1) * limit
+            stories = (
+                query.order_by(Story.created_at.desc())
+                .offset(offset)
+                .limit(limit)
+                .all()
+            )
+
+            # Convert to dictionaries
+            results = [story.to_dict() for story in stories]
+
+            # Build pagination metadata
+            total_pages = (total_count + limit - 1) // limit  # Ceiling division
+            has_next = page < total_pages
+            has_prev = page > 1
+
+            response = {
+                "stories": results,
+                "pagination": {
+                    "page": page,
+                    "limit": limit,
+                    "total_count": total_count,
+                    "total_pages": total_pages,
+                    "has_next": has_next,
+                    "has_prev": has_prev,
+                },
+            }
+
+            # Add filter info if filters were applied
+            if age_filter is not None or topic_filter:
+                response["filters"] = {}
+                if age_filter is not None:
+                    response["filters"]["age"] = age_filter
+                if topic_filter:
+                    response["filters"]["topic"] = topic_filter
+
+        logger.info(f"Listed {len(results)} stories (page {page}, total {total_count})")
+        return jsonify(response), 200
+
+    except SQLAlchemyError as e:
+        logger.error(f"Database error: {e}")
+        return (
+            jsonify({"error": "Database error", "message": "Failed to list stories"}),
+            500,
+        )
+
+    except Exception as e:
+        logger.error(f"Unexpected error in list_stories: {e}")
+        return (
+            jsonify(
+                {
+                    "error": "Internal server error",
+                    "message": "An unexpected error occurred",
+                }
+            ),
+            500,
+        )
+
+
+@stories_bp.route("/stories/<int:story_id>", methods=["DELETE"])
+def delete_story(story_id: int):
+    """Delete a specific story"""
+    try:
+        if story_id <= 0:
+            return jsonify({"error": "Invalid story ID"}), 400
+
+        with get_db_session() as session:
+            story = session.query(Story).filter(Story.id == story_id).first()
+
+            if not story:
+                return (
+                    jsonify(
+                        {
+                            "error": "Story not found",
+                            "message": f"No story found with ID {story_id}",
+                        }
+                    ),
+                    404,
+                )
+
+            session.delete(story)
+            session.commit()
+
+        logger.info(f"Deleted story {story_id}")
+        return jsonify({"message": f"Story {story_id} deleted successfully"}), 200
+
+    except SQLAlchemyError as e:
+        logger.error(f"Database error: {e}")
+        return (
+            jsonify({"error": "Database error", "message": "Failed to delete story"}),
+            500,
+        )
+
+    except Exception as e:
+        logger.error(f"Unexpected error in delete_story: {e}")
+        return (
+            jsonify(
+                {
+                    "error": "Internal server error",
+                    "message": "An unexpected error occurred",
+                }
+            ),
+            500,
+        )
+
+
+@stories_bp.route("/stories/stats", methods=["GET"])
+def get_story_stats():
+    """Get statistics about stories"""
+    try:
+        db_manager = current_app.db_manager
+        stats = db_manager.get_story_stats()
+
+        logger.info("Retrieved story statistics")
+        return jsonify(stats), 200
+
+    except Exception as e:
+        logger.error(f"Error getting story stats: {e}")
+        return (
+            jsonify(
+                {
+                    "error": "Failed to get statistics",
+                    "message": "Unable to retrieve story statistics",
+                }
+            ),
+            500,
+        )

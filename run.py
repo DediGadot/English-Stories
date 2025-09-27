@@ -1,0 +1,579 @@
+#!/usr/bin/env python3
+"""
+English Stories Runner - Because apparently nobody knows how to start services properly
+
+This script does ONE thing well: starts the backend and frontend without breaking.
+No fancy frameworks, no unnecessary dependencies, just working code.
+
+Author: Channeling Linus Torvalds
+"""
+
+import argparse
+import atexit
+import json
+import logging
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import List, Optional, Tuple
+
+
+class ProcessManager:
+    """Manages subprocesses like a proper kernel would manage tasks"""
+
+    def __init__(self):
+        self.processes: List[subprocess.Popen] = []
+        self.log_files: List[str] = []
+        atexit.register(self.cleanup)
+        signal.signal(signal.SIGINT, self._signal_handler)
+        signal.signal(signal.SIGTERM, self._signal_handler)
+
+    def _signal_handler(self, signum, frame):
+        """Handle signals properly - no hanging processes"""
+        print(f"\nReceived signal {signum}, cleaning up...")
+        self.cleanup()
+        sys.exit(0)
+
+    def add_process(self, proc: subprocess.Popen, log_file: str):
+        """Track a process and its log file"""
+        self.processes.append(proc)
+        self.log_files.append(log_file)
+
+    def cleanup(self):
+        """Kill all processes cleanly - no zombies allowed"""
+        for proc in self.processes:
+            if proc.poll() is None:  # Still running
+                try:
+                    proc.terminate()
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()  # Die already!
+                except Exception:
+                    pass  # Process probably already dead
+
+        print("All processes terminated.")
+        if self.log_files:
+            print(f"Logs available in: {', '.join(self.log_files)}")
+
+
+def setup_logging(log_dir: Path) -> logging.Logger:
+    """Setup ultra-verbose logging that actually helps debug problems"""
+    log_dir.mkdir(exist_ok=True)
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    log_file = log_dir / f"runner_{timestamp}.log"
+
+    # Configure ultra-verbose logging format
+    verbose_format = (
+        '%(asctime)s.%(msecs)03d [%(levelname)-8s] '
+        '%(name)-20s %(filename)s:%(lineno)d %(funcName)s() - %(message)s'
+    )
+
+    # Configure root logger with DEBUG level
+    logging.basicConfig(
+        level=logging.DEBUG,
+        format=verbose_format,
+        datefmt='%Y-%m-%d %H:%M:%S',
+        handlers=[
+            logging.FileHandler(log_file),
+            logging.StreamHandler(sys.stdout)
+        ]
+    )
+
+    # Set all loggers to DEBUG
+    logging.getLogger().setLevel(logging.DEBUG)
+
+    # Make urllib3 and requests more verbose
+    logging.getLogger("urllib3").setLevel(logging.DEBUG)
+    logging.getLogger("requests").setLevel(logging.DEBUG)
+
+    logger = logging.getLogger(__name__)
+    logger.info(f"Ultra-verbose logging initialized: {log_file}")
+    logger.debug(f"Python version: {sys.version}")
+    logger.debug(f"Working directory: {os.getcwd()}")
+    logger.debug(f"Environment variables: {dict(os.environ)}")
+
+    return logger
+
+
+def find_free_port(start_port: int, max_attempts: int = 50) -> Optional[int]:
+    """Find a free port starting from start_port"""
+    for port in range(start_port, start_port + max_attempts):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.bind(('127.0.0.1', port))
+                return port
+        except OSError:
+            continue
+    return None
+
+
+def kill_process_on_port(port: int, logger: logging.Logger) -> bool:
+    """Kill whatever is hogging our port"""
+    try:
+        # Find process using the port
+        result = subprocess.run(
+            ['lsof', '-ti', f':{port}'],
+            capture_output=True,
+            text=True,
+            timeout=5
+        )
+
+        if result.returncode == 0 and result.stdout.strip():
+            pids = result.stdout.strip().split('\n')
+            for pid in pids:
+                try:
+                    logger.warning(f"Killing process {pid} on port {port}")
+                    os.kill(int(pid), signal.SIGTERM)
+                    time.sleep(1)
+                    # Check if it's still alive
+                    try:
+                        os.kill(int(pid), 0)
+                        logger.warning(f"Process {pid} didn't die nicely, using SIGKILL")
+                        os.kill(int(pid), signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass  # Already dead
+                except (ValueError, ProcessLookupError, PermissionError) as e:
+                    logger.error(f"Failed to kill process {pid}: {e}")
+            return True
+        return False
+    except (subprocess.SubprocessError, FileNotFoundError):
+        # lsof not available, try netstat
+        try:
+            result = subprocess.run(
+                ['netstat', '-tlpn'],
+                capture_output=True,
+                text=True,
+                timeout=5
+            )
+            # Parse netstat output - this is ugly but works
+            for line in result.stdout.split('\n'):
+                if f':{port} ' in line and 'LISTEN' in line:
+                    logger.warning(f"Port {port} is occupied, but couldn't kill the process")
+                    return False
+        except subprocess.SubprocessError:
+            pass
+    return False
+
+
+def check_dependencies(logger: logging.Logger) -> bool:
+    """Check that we have what we need"""
+    project_root = Path(__file__).parent
+
+    # Check virtual environment
+    venv_path = project_root / "venv"
+    if not venv_path.exists():
+        logger.error("Virtual environment not found at ./venv")
+        logger.error("Run: python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt")
+        return False
+
+    # Check backend
+    backend_path = project_root / "backend"
+    if not backend_path.exists():
+        logger.error("Backend directory not found")
+        return False
+
+    # Check frontend
+    frontend_path = project_root / "frontend"
+    if not frontend_path.exists():
+        logger.error("Frontend directory not found")
+        return False
+
+    # Check package.json
+    package_json = frontend_path / "package.json"
+    if not package_json.exists():
+        logger.error("Frontend package.json not found")
+        return False
+
+    return True
+
+
+def start_backend(port: int, force_kill: bool, logger: logging.Logger,
+                 process_manager: ProcessManager, args=None) -> Tuple[bool, Optional[subprocess.Popen]]:
+    """Start the backend service"""
+    logger.info(f"=== STARTING BACKEND SERVICE ===")
+    logger.info(f"Requested port: {port}")
+    logger.info(f"Force kill enabled: {force_kill}")
+
+    # Check if port is free
+    logger.debug(f"Checking if port {port} is available...")
+    free_port_check = find_free_port(port, 1)
+    logger.debug(f"Port {port} availability check result: {free_port_check}")
+
+    if not free_port_check:
+        logger.warning(f"Port {port} is NOT available")
+        if force_kill:
+            logger.info(f"Attempting to kill process on port {port}...")
+            kill_result = kill_process_on_port(port, logger)
+            logger.debug(f"Kill attempt result: {kill_result}")
+            if not kill_result:
+                # Try alternative port
+                logger.info(f"Kill failed, searching for alternative port starting from {port + 1}")
+                alt_port = find_free_port(port + 1)
+                logger.debug(f"Alternative port search result: {alt_port}")
+                if alt_port:
+                    logger.warning(f"Using alternative port {alt_port} for backend")
+                    port = alt_port
+                else:
+                    logger.error(f"Cannot free port {port} and no alternatives available")
+                    return False, None
+        else:
+            logger.info(f"Force kill not enabled, searching for alternative port starting from {port + 1}")
+            alt_port = find_free_port(port + 1)
+            logger.debug(f"Alternative port search result: {alt_port}")
+            if alt_port:
+                logger.warning(f"Port {port} occupied, using {alt_port}")
+                port = alt_port
+            else:
+                logger.error(f"Port {port} occupied, use --force-kill or choose different port")
+                return False, None
+    else:
+        logger.info(f"Port {port} is available for backend")
+
+    # Get host configuration
+    host = "127.0.0.1"  # default
+    if args and args.backend_host:
+        host = args.backend_host
+        logger.info(f"Using CLI backend host: {host}")
+    elif args and args.public:
+        host = "0.0.0.0"
+        logger.info(f"Using public host: {host}")
+    else:
+        # Try to read from config
+        try:
+            import yaml
+            project_root = Path(__file__).parent
+            config_file = project_root / "config.yaml"
+            if config_file.exists():
+                with open(config_file) as f:
+                    config = yaml.safe_load(f)
+                    host = config.get('server', {}).get('backend', {}).get('host', '127.0.0.1')
+                    logger.info(f"Using config host: {host}")
+        except Exception as e:
+            logger.warning(f"Could not read config, using default host: {e}")
+            host = "127.0.0.1"
+
+    project_root = Path(__file__).parent
+    log_dir = project_root / "logs"
+    log_dir.mkdir(exist_ok=True)
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    backend_log = log_dir / f"backend_{timestamp}.log"
+
+    # Prepare environment
+    env = os.environ.copy()
+    env['PYTHONPATH'] = str(project_root)
+    env['FLASK_ENV'] = 'development'
+
+    # Start backend
+    logger.info(f"=== LAUNCHING BACKEND PROCESS ===")
+    logger.debug(f"Project root: {project_root}")
+    logger.debug(f"Backend log file: {backend_log}")
+    logger.debug(f"Python executable: {project_root / 'venv' / 'bin' / 'python'}")
+    logger.debug(f"Backend launcher: {project_root / 'backend_launcher.py'}")
+    logger.debug(f"Environment variables: {env}")
+
+    # Host was determined earlier in the function
+
+    cmd = [
+        str(project_root / "venv" / "bin" / "python"),
+        str(project_root / "backend_launcher.py"),
+        "--port", str(port),
+        "--host", host
+    ]
+    logger.info(f"Backend command: {' '.join(cmd)}")
+
+    try:
+        with open(backend_log, 'w') as log_file:
+            logger.debug(f"Opening backend log file for writing: {backend_log}")
+            proc = subprocess.Popen(
+                cmd,
+                cwd=project_root,
+                env=env,
+                stdout=log_file,
+                stderr=subprocess.STDOUT,
+                preexec_fn=os.setsid  # Create new process group
+            )
+
+        logger.info(f"Backend process started with PID: {proc.pid}")
+        logger.debug(f"Process object: {proc}")
+
+        # Give it a moment to start
+        logger.debug("Waiting 2 seconds for backend to initialize...")
+        time.sleep(2)
+
+        poll_result = proc.poll()
+        logger.debug(f"Process poll result after 2s: {poll_result}")
+        if poll_result is not None:
+            logger.error(f"Backend process exited early with code {poll_result}")
+            logger.error(f"Check backend log for details: {backend_log}")
+            # Read the log file to get actual error
+            try:
+                with open(backend_log, 'r') as f:
+                    log_content = f.read()
+                    logger.error(f"Backend log content:\n{log_content}")
+            except Exception as log_read_error:
+                logger.error(f"Could not read backend log: {log_read_error}")
+            return False, None
+
+        # Verify it's actually running
+        logger.info(f"=== VERIFYING BACKEND HEALTH ===")
+        try:
+            import requests
+            health_url = f"http://localhost:{port}/api/health"
+            logger.debug(f"Health check URL: {health_url}")
+            logger.debug("Making health check request...")
+
+            response = requests.get(health_url, timeout=5)
+            logger.debug(f"Health check response status: {response.status_code}")
+            logger.debug(f"Health check response headers: {dict(response.headers)}")
+
+            try:
+                response_json = response.json()
+                logger.debug(f"Health check response body: {response_json}")
+            except:
+                logger.debug(f"Health check response text: {response.text}")
+
+            if response.status_code == 200:
+                logger.info(f"✅ Backend health check PASSED on port {port}")
+                process_manager.add_process(proc, str(backend_log))
+                return True, proc
+            else:
+                logger.error(f"❌ Backend health check FAILED: HTTP {response.status_code}")
+                logger.error(f"Response: {response.text}")
+                proc.terminate()
+                return False, None
+        except ImportError:
+            # requests not available, assume it's working
+            logger.warning("requests module not available, skipping HTTP health check")
+            logger.info(f"Backend assumed started on port {port} (health check skipped)")
+            process_manager.add_process(proc, str(backend_log))
+            return True, proc
+        except Exception as e:
+            logger.error(f"❌ Backend health check EXCEPTION: {type(e).__name__}: {e}")
+            logger.debug(f"Health check exception details:", exc_info=True)
+            proc.terminate()
+            return False, None
+
+    except Exception as e:
+        logger.error(f"❌ Failed to start backend process: {type(e).__name__}: {e}")
+        logger.debug(f"Backend startup exception details:", exc_info=True)
+        return False, None
+
+
+def start_frontend(port: int, force_kill: bool, logger: logging.Logger,
+                  process_manager: ProcessManager) -> Tuple[bool, Optional[subprocess.Popen]]:
+    """Start the frontend service"""
+    logger.info(f"=== STARTING FRONTEND SERVICE ===")
+    logger.info(f"Requested port: {port}")
+    logger.info(f"Force kill enabled: {force_kill}")
+
+    # Check if port is free
+    if not find_free_port(port, 1):
+        if force_kill:
+            if not kill_process_on_port(port, logger):
+                alt_port = find_free_port(port + 1)
+                if alt_port:
+                    logger.warning(f"Using alternative port {alt_port} for frontend")
+                    port = alt_port
+                else:
+                    logger.error(f"Cannot free port {port} and no alternatives available")
+                    return False, None
+        else:
+            alt_port = find_free_port(port + 1)
+            if alt_port:
+                logger.warning(f"Port {port} occupied, using {alt_port}")
+                port = alt_port
+            else:
+                logger.error(f"Port {port} occupied, use --force-kill or choose different port")
+                return False, None
+
+    project_root = Path(__file__).parent
+    frontend_dir = project_root / "frontend"
+    log_dir = project_root / "logs"
+    log_dir.mkdir(exist_ok=True)
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    frontend_log = log_dir / f"frontend_{timestamp}.log"
+
+    # Check if node_modules exists
+    if not (frontend_dir / "node_modules").exists():
+        logger.warning("node_modules not found, running npm install...")
+        try:
+            with open(frontend_log, 'w') as log_file:
+                result = subprocess.run(
+                    ["npm", "install"],
+                    cwd=frontend_dir,
+                    stdout=log_file,
+                    stderr=subprocess.STDOUT,
+                    timeout=300  # 5 minutes max
+                )
+            if result.returncode != 0:
+                logger.error(f"npm install failed, check log: {frontend_log}")
+                return False, None
+        except subprocess.TimeoutExpired:
+            logger.error("npm install timed out")
+            return False, None
+        except Exception as e:
+            logger.error(f"npm install failed: {e}")
+            return False, None
+
+    # Prepare environment
+    env = os.environ.copy()
+    env['PORT'] = str(port)
+    env['BROWSER'] = 'none'  # Don't auto-open browser
+
+    # Start frontend
+    try:
+        with open(frontend_log, 'a') as log_file:  # Append to npm install log
+            proc = subprocess.Popen(
+                ["npm", "start"],
+                cwd=frontend_dir,
+                env=env,
+                stdout=log_file,
+                stderr=subprocess.STDOUT,
+                preexec_fn=os.setsid
+            )
+
+        # Give it time to start
+        logger.info("Waiting for frontend to start...")
+        for i in range(30):  # Wait up to 30 seconds
+            time.sleep(1)
+            if proc.poll() is not None:
+                logger.error(f"Frontend failed to start, check log: {frontend_log}")
+                return False, None
+
+            # Check if it's responding
+            try:
+                import requests
+                response = requests.get(f"http://localhost:{port}", timeout=2)
+                if response.status_code == 200:
+                    logger.info(f"Frontend started successfully on port {port}")
+                    process_manager.add_process(proc, str(frontend_log))
+                    return True, proc
+            except ImportError:
+                # requests not available, assume it's working after reasonable time
+                if i > 15:  # 15 seconds
+                    logger.info(f"Frontend started on port {port} (health check skipped)")
+                    process_manager.add_process(proc, str(frontend_log))
+                    return True, proc
+            except Exception:
+                continue  # Keep waiting
+
+        logger.error("Frontend didn't respond in time")
+        proc.terminate()
+        return False, None
+
+    except Exception as e:
+        logger.error(f"Failed to start frontend: {e}")
+        return False, None
+
+
+def main():
+    """Main entry point - keep it simple"""
+    parser = argparse.ArgumentParser(
+        description="Start English Stories backend and frontend services",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  %(prog)s                          # Start both services on default ports
+  %(prog)s --backend-only           # Start only backend
+  %(prog)s --frontend-only          # Start only frontend
+  %(prog)s --backend-port 5001      # Use custom backend port
+  %(prog)s --force-kill             # Kill processes on occupied ports
+  %(prog)s --wait                   # Keep running until Ctrl+C
+        """
+    )
+
+    parser.add_argument('--backend-port', type=int, default=5000,
+                       help='Backend port (default: 5000)')
+    parser.add_argument('--frontend-port', type=int, default=3000,
+                       help='Frontend port (default: 3000)')
+    parser.add_argument('--backend-host', type=str, default=None,
+                       help='Backend host to bind to (overrides config, default: from config)')
+    parser.add_argument('--frontend-host', type=str, default=None,
+                       help='Frontend host to bind to (overrides config, default: from config)')
+    parser.add_argument('--public', action='store_true',
+                       help='Bind to 0.0.0.0 for public access (overrides config)')
+    parser.add_argument('--backend-only', action='store_true',
+                       help='Start only the backend')
+    parser.add_argument('--frontend-only', action='store_true',
+                       help='Start only the frontend')
+    parser.add_argument('--force-kill', action='store_true',
+                       help='Kill processes on occupied ports')
+    parser.add_argument('--wait', action='store_true',
+                       help='Keep running until interrupted')
+    parser.add_argument('--log-dir', type=Path, default=Path('./logs'),
+                       help='Log directory (default: ./logs)')
+
+    args = parser.parse_args()
+
+    # Setup logging
+    logger = setup_logging(args.log_dir)
+    process_manager = ProcessManager()
+
+    logger.info("English Stories Runner starting...")
+
+    # Check dependencies
+    if not check_dependencies(logger):
+        sys.exit(1)
+
+    # Start services
+    backend_proc = None
+    frontend_proc = None
+
+    if not args.frontend_only:
+        success, backend_proc = start_backend(
+            args.backend_port, args.force_kill, logger, process_manager, args
+        )
+        if not success:
+            logger.error("Failed to start backend")
+            sys.exit(1)
+
+    if not args.backend_only:
+        success, frontend_proc = start_frontend(
+            args.frontend_port, args.force_kill, logger, process_manager
+        )
+        if not success:
+            logger.error("Failed to start frontend")
+            if backend_proc:
+                process_manager.cleanup()
+            sys.exit(1)
+
+    # Print status
+    print("\n" + "="*60)
+    print("English Stories is now running!")
+    if backend_proc:
+        print(f"Backend:  http://localhost:{args.backend_port}")
+        print(f"API:      http://localhost:{args.backend_port}/api/health")
+    if frontend_proc:
+        print(f"Frontend: http://localhost:{args.frontend_port}")
+    print(f"Logs:     {args.log_dir}")
+    print("="*60)
+    print("Press Ctrl+C to stop all services")
+
+    # Wait or exit
+    if args.wait:
+        try:
+            while True:
+                time.sleep(1)
+                # Check if processes are still alive
+                if backend_proc and backend_proc.poll() is not None:
+                    logger.error("Backend process died")
+                    break
+                if frontend_proc and frontend_proc.poll() is not None:
+                    logger.error("Frontend process died")
+                    break
+        except KeyboardInterrupt:
+            logger.info("Received interrupt signal")
+    else:
+        logger.info("Services started, run with --wait to keep monitoring")
+
+
+if __name__ == "__main__":
+    main()

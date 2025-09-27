@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#2196F3" />
+    <meta
+      name="description"
+      content="Create engaging English stories and learn Hebrew translations through interactive storytelling."
+    />
+    <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
+    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+
+    <!-- Preload fonts for Hebrew text -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Hebrew:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <title>English Stories - Learn Hebrew Through Storytelling</title>
+
+    <!-- SEO and Social Media Meta Tags -->
+    <meta property="og:title" content="English Stories - Learn Hebrew Through Storytelling" />
+    <meta property="og:description" content="Create engaging English stories and learn Hebrew translations through interactive storytelling." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="%PUBLIC_URL%" />
+    <meta property="og:image" content="%PUBLIC_URL%/og-image.png" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="English Stories - Learn Hebrew Through Storytelling" />
+    <meta name="twitter:description" content="Create engaging English stories and learn Hebrew translations through interactive storytelling." />
+    <meta name="twitter:image" content="%PUBLIC_URL%/twitter-image.png" />
+
+    <!-- Performance hints -->
+    <link rel="dns-prefetch" href="//fonts.googleapis.com">
+    <link rel="dns-prefetch" href="//fonts.gstatic.com">
+
+    <!-- Accessibility -->
+    <meta name="color-scheme" content="light dark">
+  </head>
+  <body>
+    <noscript>
+      <div style="padding: 2rem; text-align: center; font-family: Arial, sans-serif;">
+        <h1>JavaScript Required</h1>
+        <p>You need to enable JavaScript to run this app.</p>
+        <p>English Stories is an interactive application that requires JavaScript for story generation and translation features.</p>
+      </div>
+    </noscript>
+    <div id="root"></div>
+
+    <!-- Loading indicator for slow connections -->
+    <style>
+      #root:empty::after {
+        content: "Loading English Stories...";
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        font-family: Arial, sans-serif;
+        font-size: 1.2rem;
+        color: #666;
+      }
+    </style>
+  </body>
+</html>

@@ -1,0 +1,466 @@
+/**
+ * Story Display Styles
+ *
+ * Styles for story content display with interactive word selection
+ * and translation features.
+ */
+
+.story-display {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 2rem;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  transition: all var(--animation-duration, 300ms) ease;
+}
+
+.story-display.loading {
+  min-height: 400px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.story-display.empty {
+  min-height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loading-spinner {
+  display: inline-block;
+  width: 40px;
+  height: 40px;
+  border: 3px solid #f3f3f3;
+  border-top: 3px solid var(--primary-color, #2196F3);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.empty-state {
+  text-align: center;
+  color: #666;
+}
+
+.empty-state h3 {
+  color: #333;
+  margin-bottom: 0.5rem;
+  font-size: 1.5rem;
+}
+
+.empty-state p {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.story-header {
+  margin-bottom: 2rem;
+  border-bottom: 2px solid #f0f0f0;
+  padding-bottom: 1rem;
+}
+
+.story-title {
+  color: var(--primary-color, #2196F3);
+  font-size: 1.8rem;
+  margin: 0 0 0.5rem 0;
+  font-weight: 600;
+}
+
+.story-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.story-info span {
+  background: #f8f9fa;
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  border: 1px solid #e9ecef;
+}
+
+.story-content {
+  margin-bottom: 2rem;
+  position: relative;
+}
+
+.story-text {
+  font-size: 1.2rem;
+  line-height: 1.8;
+  color: #333;
+  text-align: justify;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.story-word {
+  transition: all var(--animation-duration, 300ms) ease;
+  border-radius: 4px;
+  padding: 0 2px;
+}
+
+.story-word.selectable {
+  cursor: pointer;
+  color: var(--primary-color, #2196F3);
+  font-weight: 500;
+  position: relative;
+}
+
+.story-word.selectable:hover {
+  background-color: rgba(33, 150, 243, 0.1);
+  transform: translateY(-1px);
+}
+
+.story-word.selectable:focus {
+  outline: 2px solid var(--primary-color, #2196F3);
+  outline-offset: 2px;
+  background-color: rgba(33, 150, 243, 0.1);
+}
+
+.story-word.selectable:active {
+  transform: translateY(0);
+}
+
+.story-word.selected {
+  background-color: var(--primary-color, #2196F3);
+  color: white;
+  font-weight: 600;
+  box-shadow: 0 2px 4px rgba(33, 150, 243, 0.3);
+}
+
+.story-word.selected:hover {
+  background-color: color-mix(in srgb, var(--primary-color, #2196F3) 90%, black);
+}
+
+.translation-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding: 1rem;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border-left: 4px solid var(--primary-color, #2196F3);
+  animation: slideIn var(--animation-duration, 300ms) ease;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.translate-button {
+  padding: 0.75rem 1.5rem;
+  background: var(--primary-color, #2196F3);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--animation-duration, 300ms) ease;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+
+.translate-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary-color, #2196F3) 90%, black);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(33, 150, 243, 0.3);
+}
+
+.translate-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.translate-button:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.translate-button.translating {
+  background: #666;
+}
+
+.close-selection-button {
+  padding: 0.5rem;
+  background: transparent;
+  color: #666;
+  border: 2px solid #ddd;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all var(--animation-duration, 300ms) ease;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+}
+
+.close-selection-button:hover {
+  background: #f5f5f5;
+  border-color: #999;
+  color: #333;
+}
+
+.close-selection-button:focus {
+  outline: 2px solid var(--primary-color, #2196F3);
+  outline-offset: 2px;
+}
+
+.button-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid transparent;
+  border-top: 2px solid white;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+.translating-status {
+  color: #666;
+  font-style: italic;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+.story-instructions {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 1.5rem;
+  border-left: 4px solid var(--secondary-color, #FFC107);
+  margin-top: 2rem;
+}
+
+.story-instructions h3 {
+  color: #333;
+  margin: 0 0 1rem 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.story-instructions ul {
+  margin: 0;
+  padding-left: 1.5rem;
+  color: #555;
+}
+
+.story-instructions li {
+  margin-bottom: 0.5rem;
+  line-height: 1.5;
+}
+
+.story-instructions li:last-child {
+  margin-bottom: 0;
+}
+
+/* Screen reader only content */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .story-display {
+    margin: 1rem;
+    padding: 1.5rem;
+  }
+
+  .story-title {
+    font-size: 1.5rem;
+  }
+
+  .story-text {
+    font-size: 1.1rem;
+    text-align: left;
+  }
+
+  .story-info {
+    gap: 0.5rem;
+  }
+
+  .translation-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .close-selection-button {
+    align-self: flex-end;
+    width: auto;
+    padding: 0.5rem 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .story-display {
+    margin: 0.5rem;
+    padding: 1rem;
+  }
+
+  .story-text {
+    font-size: 1rem;
+  }
+
+  .story-info {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .story-instructions {
+    padding: 1rem;
+  }
+}
+
+/* Print styles */
+@media print {
+  .story-display {
+    box-shadow: none;
+    border: 1px solid #ccc;
+  }
+
+  .translation-controls,
+  .story-instructions {
+    display: none;
+  }
+
+  .story-word.selectable {
+    color: inherit;
+    font-weight: normal;
+  }
+
+  .story-word.selected {
+    background: transparent;
+    color: inherit;
+    font-weight: bold;
+    box-shadow: none;
+  }
+
+  .story-text {
+    color: black;
+    text-align: left;
+  }
+}
+
+/* High contrast mode */
+@media (prefers-contrast: high) {
+  .story-word.selectable {
+    font-weight: bold;
+    text-decoration: underline;
+  }
+
+  .story-word.selected {
+    border: 3px solid black;
+  }
+
+  .translation-controls {
+    border-width: 3px;
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .loading-spinner,
+  .button-spinner {
+    animation: none;
+  }
+
+  .story-word.selectable:hover,
+  .translate-button:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Focus management */
+.story-word.selectable:focus-visible,
+.translate-button:focus-visible,
+.close-selection-button:focus-visible {
+  outline: 2px solid var(--primary-color, #2196F3);
+  outline-offset: 2px;
+}
+
+/* Dark mode support (if enabled) */
+@media (prefers-color-scheme: dark) {
+  .story-display {
+    background: #1e1e1e;
+    color: #e0e0e0;
+  }
+
+  .story-title {
+    color: #64b5f6;
+  }
+
+  .story-text {
+    color: #e0e0e0;
+  }
+
+  .story-info span {
+    background: #2e2e2e;
+    border-color: #444;
+    color: #ccc;
+  }
+
+  .translation-controls,
+  .story-instructions {
+    background: #2e2e2e;
+  }
+
+  .close-selection-button {
+    border-color: #555;
+    color: #ccc;
+  }
+
+  .close-selection-button:hover {
+    background: #3e3e3e;
+    border-color: #777;
+    color: #fff;
+  }
+
+  .empty-state h3,
+  .story-instructions h3 {
+    color: #e0e0e0;
+  }
+
+  .empty-state p,
+  .story-instructions ul {
+    color: #ccc;
+  }
+}
