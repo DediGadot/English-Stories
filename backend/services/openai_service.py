@@ -319,7 +319,7 @@ class OpenAIService:
 
     def generate_story(self, topic: str, age: int) -> str:
         """
-        Generate age-appropriate story for given topic
+        Generate age-appropriate story for given topic (legacy method)
 
         Args:
             topic: Story topic
@@ -331,6 +331,23 @@ class OpenAIService:
         Raises:
             OpenAIError: On generation failure
         """
+        structured_story = self.generate_story_with_scenes(topic, age)
+        return structured_story.get("full_text", "")
+
+    def generate_story_with_scenes(self, topic: str, age: int) -> dict:
+        """
+        Generate age-appropriate story with visual scenes for enhanced UX
+
+        Args:
+            topic: Story topic
+            age: Target age for story
+
+        Returns:
+            Dictionary containing structured story data with scenes
+
+        Raises:
+            OpenAIError: On generation failure
+        """
         if not topic or not topic.strip():
             raise ValueError("Topic cannot be empty")
 
@@ -338,20 +355,20 @@ class OpenAIService:
             raise ValueError("Age must be between 3 and 99")
 
         topic = topic.strip()
-        logger.info(f"Generating story for topic '{topic}', age {age}")
+        logger.info(f"Generating structured story for topic '{topic}', age {age}")
 
         # Get word count range for age
         word_count_range = self.config.get_word_count_for_age(age)
         min_words = word_count_range["min"]
         max_words = word_count_range["max"]
 
-        # Ensure teen stories have sufficient length even if config is sparse
+        # Ensure teen stories have sufficient length
         if age >= 13:
             min_words = max(min_words, 300)
             max_words = max(max_words, 500)
 
-        # Build system prompt
-        system_prompt = self._build_story_system_prompt(age, min_words, max_words)
+        # Build enhanced system prompt for structured generation
+        system_prompt = self._build_structured_story_prompt(age, min_words, max_words)
 
         # Build user prompt
         user_prompt = f"Create a story about: {topic}"
@@ -361,10 +378,6 @@ class OpenAIService:
         model = openai_config.get("model", "gpt-3.5-turbo")
         temperature = openai_config.get("temperature", 0.7)
 
-        # Calculate max tokens (approximate)
-        max_tokens_multiplier = openai_config.get("max_tokens_multiplier", 1.2)
-        estimated_tokens = int(max_words * max_tokens_multiplier)
-
         def _generate():
             return self._client.chat.completions.create(
                 model=model,
@@ -373,8 +386,9 @@ class OpenAIService:
                     {"role": "user", "content": user_prompt},
                 ],
                 temperature=temperature,
-                max_tokens=estimated_tokens,
+                max_tokens=2000,  # Increased for structured output
             )
+
         response = self._execute_with_retry(_generate)
 
         if not response or not getattr(response, "choices", None):
@@ -384,14 +398,38 @@ class OpenAIService:
         if not content:
             raise OpenAIError("Empty response generated")
 
-        story_content = content.strip()
+        try:
+            # Try to parse JSON response
+            import json
+            story_data = json.loads(content.strip())
 
-        # Validate generated content
-        self._validate_story_content(story_content, age, topic)
-        self._record_usage(response)
+            # Validate structure
+            if not isinstance(story_data, dict) or "scenes" not in story_data:
+                raise ValueError("Invalid story structure")
 
-        logger.info(f"Successfully generated story: {len(story_content.split())} words")
-        return story_content
+            # Generate full text from scenes if not provided
+            if "full_text" not in story_data:
+                story_data["full_text"] = " ".join([scene.get("text", "") for scene in story_data.get("scenes", [])])
+
+            # Add vocabulary words from scenes
+            all_vocabulary = set()
+            for scene in story_data.get("scenes", []):
+                scene_vocab = scene.get("key_vocabulary", [])
+                all_vocabulary.update(scene_vocab)
+
+            story_data["vocabulary_words"] = list(all_vocabulary)
+
+            # Validate generated content
+            self._validate_story_content(story_data["full_text"], age, topic)
+            self._record_usage(response)
+
+            logger.info(f"Successfully generated structured story: {len(story_data['scenes'])} scenes, {len(story_data['full_text'].split())} words")
+            return story_data
+
+        except (json.JSONDecodeError, ValueError) as e:
+            logger.warning(f"Failed to parse structured story, falling back to simple generation: {e}")
+            # Fallback to simple story generation
+            return self._generate_simple_story_fallback(topic, age, content)
 
     def _build_story_system_prompt(
         self, age: int, min_words: int, max_words: int
@@ -428,6 +466,119 @@ Return only the story content, no additional text."""
         return base_prompt.format(
             age=age, min_words=min_words, max_words=max_words, target_language="Hebrew"
         )
+
+    def _build_structured_story_prompt(self, age: int, min_words: int, max_words: int) -> str:
+        """Build system prompt for structured story generation with scenes"""
+
+        # Determine number of scenes based on age and story length
+        if age <= 9:
+            num_scenes = "3-4"
+            scene_length = "1-2 sentences"
+        elif age <= 12:
+            num_scenes = "4-5"
+            scene_length = "2-3 sentences"
+        else:
+            num_scenes = "4-6"
+            scene_length = "3-4 sentences"
+
+        base_prompt = f"""You are a creative children's story writer specializing in visual storytelling.
+Create an engaging, age-appropriate story that can be illustrated as a comic book or storyboard.
+
+REQUIREMENTS:
+- Target age: {age} years old
+- Total length: {min_words}-{max_words} words
+- Break story into {num_scenes} visual scenes
+- Each scene: {scene_length}
+- Include vivid visual descriptions for illustrations
+- Identify key vocabulary words for translation
+
+CONTENT GUIDELINES:
+- Use vocabulary appropriate for age {age}
+- Keep content safe, positive, and educational
+- Include themes like friendship, curiosity, and kindness
+- Make each scene visually distinct and engaging
+- Ensure cultural sensitivity and inclusivity
+
+RESPONSE FORMAT (JSON only):
+{{
+  "title": "Story Title",
+  "scenes": [
+    {{
+      "scene_number": 1,
+      "text": "The story text for this scene",
+      "visual_description": "Detailed description of what should be illustrated: setting, characters, actions, mood",
+      "key_vocabulary": ["word1", "word2", "word3"]
+    }}
+  ],
+  "full_text": "Complete story text combining all scenes",
+  "age_group": {age},
+  "estimated_reading_time": 2
+}}
+
+Return ONLY valid JSON. No additional text before or after."""
+
+        return base_prompt
+
+    def _generate_simple_story_fallback(self, topic: str, age: int, content: str) -> dict:
+        """Generate a simple story structure when JSON parsing fails"""
+
+        # Clean the content and create basic scene structure
+        story_text = content.strip()
+
+        # Split into basic scenes (by paragraphs or sentences)
+        sentences = [s.strip() + "." for s in story_text.split('.') if s.strip()]
+
+        # Group sentences into scenes based on age
+        if age <= 9:
+            sentences_per_scene = 2
+        elif age <= 12:
+            sentences_per_scene = 3
+        else:
+            sentences_per_scene = 4
+
+        scenes = []
+        for i in range(0, len(sentences), sentences_per_scene):
+            scene_sentences = sentences[i:i + sentences_per_scene]
+            scene_text = " ".join(scene_sentences)
+
+            scenes.append({
+                "scene_number": len(scenes) + 1,
+                "text": scene_text,
+                "visual_description": f"Illustration of: {topic} - Scene {len(scenes) + 1}",
+                "key_vocabulary": self._extract_vocabulary_from_text(scene_text)
+            })
+
+        # Create fallback story structure
+        story_data = {
+            "title": f"{topic.title()} Adventure",
+            "scenes": scenes,
+            "full_text": story_text,
+            "age_group": age,
+            "estimated_reading_time": max(1, len(story_text.split()) // 100),
+            "vocabulary_words": self._extract_vocabulary_from_text(story_text)
+        }
+
+        return story_data
+
+    def _extract_vocabulary_from_text(self, text: str) -> list:
+        """Extract important vocabulary words from text for translation"""
+        if not text:
+            return []
+
+        # Simple vocabulary extraction - words longer than 4 characters
+        import re
+        words = re.findall(r'\b[a-zA-Z]{4,}\b', text.lower())
+
+        # Remove common words and duplicates
+        common_words = {'that', 'with', 'have', 'this', 'will', 'your', 'from', 'they', 'know',
+                       'want', 'been', 'good', 'much', 'some', 'time', 'very', 'when', 'come',
+                       'here', 'just', 'like', 'long', 'make', 'many', 'over', 'such', 'take',
+                       'than', 'them', 'well', 'were', 'what', 'year'}
+
+        unique_words = list(set([word for word in words if word not in common_words]))
+
+        # Return top 8-12 words for vocabulary practice
+        return unique_words[:10]
 
     def _validate_story_content(self, content: str, age: int, topic: str) -> None:
         """Validate generated story content"""

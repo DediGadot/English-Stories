@@ -108,10 +108,13 @@ def create_story():
 
         logger.info(f"Creating story for topic '{topic}', age {age}")
 
-        # Generate story using OpenAI
+        # Generate story using OpenAI with scene support
         try:
             openai_service = OpenAIService()
-            story_content = openai_service.generate_story(topic, age)
+            story_data = openai_service.generate_story_with_scenes(topic, age)
+
+            # Extract content for backward compatibility
+            story_content = story_data.get("full_text", "")
         except OpenAIError as e:
             logger.error(f"OpenAI error: {e}")
             error_message = str(e)
@@ -168,17 +171,53 @@ def create_story():
         # Save story to database
         try:
             with get_db_session() as session:
+                # Create main story record
                 story = Story(topic=topic, age=age, content=story_content)
                 session.add(story)
+                session.flush()  # Get the story ID
+
+                # Save scene data if available
+                scenes_data = []
+                if "scenes" in story_data and story_data["scenes"]:
+                    from backend.models import StoryScene
+                    for scene_info in story_data["scenes"]:
+                        scene = StoryScene(
+                            story_id=story.id,
+                            scene_number=scene_info.get("scene_number", 0),
+                            text=scene_info.get("text", ""),
+                            visual_description=scene_info.get("visual_description", ""),
+                            key_vocabulary=scene_info.get("key_vocabulary", [])
+                        )
+                        session.add(scene)
+                        scenes_data.append(scene)
+
                 session.commit()
                 session.refresh(story)
 
+                # Build enhanced response
                 result = story.to_dict()
+
+                # Add scene data to response
+                result["scenes"] = [
+                    {
+                        "scene_number": scene.scene_number,
+                        "text": scene.text,
+                        "visual_description": scene.visual_description,
+                        "key_vocabulary": scene.key_vocabulary,
+                        "illustration_url": None  # Will be populated by illustration service
+                    }
+                    for scene in scenes_data
+                ]
+
+                # Add vocabulary data
+                result["vocabulary_words"] = story_data.get("vocabulary_words", [])
+                result["title"] = story_data.get("title", f"{topic.title()} Adventure")
+                result["estimated_reading_time"] = story_data.get("estimated_reading_time", 1)
 
             logger.info(
                 (
-                    f"Story created successfully: ID {story.id}, "
-                    f"{len(story_content.split())} words"
+                    f"Enhanced story created successfully: ID {story.id}, "
+                    f"{len(scenes_data)} scenes, {len(story_content.split())} words"
                 )
             )
             return jsonify(result), 201

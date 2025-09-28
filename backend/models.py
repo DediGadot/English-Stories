@@ -12,7 +12,7 @@ from typing import Any, Dict
 from flask import current_app
 
 from sqlalchemy import (Column, DateTime, ForeignKey, Index, Integer, String,
-                        Text)
+                        Text, JSON)
 from sqlalchemy.orm import declarative_base, scoped_session
 from sqlalchemy.orm import relationship, validates
 from sqlalchemy.sql import func
@@ -79,9 +79,12 @@ class Story(Base):
     content = Column(Text, nullable=False)
     created_at = Column(DateTime, default=func.now(), nullable=False)
 
-    # Relationship to translations
+    # Relationships
     translations = relationship(
         "Translation", back_populates="story", cascade="all, delete-orphan"
+    )
+    scenes = relationship(
+        "StoryScene", back_populates="story", cascade="all, delete-orphan", order_by="StoryScene.scene_number"
     )
 
     # Indexes for performance
@@ -196,6 +199,80 @@ class Story(Base):
         return (
             f"<Story(id={self.id}, topic='{self.topic}', age={self.age}, "
             f"words={self.get_word_count()})>"
+        )
+
+
+class StoryScene(Base):
+    """Story Scene model for visual storytelling"""
+
+    __tablename__ = "story_scenes"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    story_id = Column(Integer, ForeignKey("stories.id"), nullable=False)
+    scene_number = Column(Integer, nullable=False)
+    text = Column(Text, nullable=False)
+    visual_description = Column(Text, nullable=True)
+    key_vocabulary = Column(JSON, nullable=True)  # List of important words for this scene
+    illustration_url = Column(String, nullable=True)  # URL to generated illustration
+    created_at = Column(DateTime, default=func.now(), nullable=False)
+
+    # Relationship to story
+    story = relationship("Story", back_populates="scenes")
+
+    # Indexes for performance
+    __table_args__ = (
+        Index("idx_story_scene_story_id", "story_id"),
+        Index("idx_story_scene_number", "story_id", "scene_number"),
+    )
+
+    @validates("scene_number")
+    def validate_scene_number(self, key: str, scene_number: int) -> int:
+        """Validate scene number"""
+        if not isinstance(scene_number, int):
+            raise ValueError("Scene number must be an integer")
+
+        if scene_number < 1:
+            raise ValueError("Scene number must be at least 1")
+
+        return scene_number
+
+    @validates("text")
+    def validate_text(self, key: str, text: str) -> str:
+        """Validate scene text"""
+        if not text or not text.strip():
+            raise ValueError("Scene text cannot be empty")
+
+        return text.strip()
+
+    @validates("key_vocabulary")
+    def validate_key_vocabulary(self, key: str, vocabulary) -> list:
+        """Validate vocabulary list"""
+        if vocabulary is None:
+            return []
+
+        if not isinstance(vocabulary, list):
+            raise ValueError("Key vocabulary must be a list")
+
+        # Ensure all items are strings
+        return [str(word) for word in vocabulary if word]
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert scene to dictionary"""
+        return {
+            "id": self.id,
+            "story_id": self.story_id,
+            "scene_number": self.scene_number,
+            "text": self.text,
+            "visual_description": self.visual_description,
+            "key_vocabulary": self.key_vocabulary or [],
+            "illustration_url": self.illustration_url,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+    def __repr__(self) -> str:
+        return (
+            f"<StoryScene(id={self.id}, story_id={self.story_id}, "
+            f"scene_number={self.scene_number})>"
         )
 
 

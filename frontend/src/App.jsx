@@ -1,253 +1,486 @@
 /**
- * Main App Component
- *
- * Root component that manages application state and coordinates
- * between story generation and display components.
+ * Adaptive App Component - Mobile-first with desktop enhancement
+ * Following Luke Wroblewski's progressive enhancement principles
  */
 
 import React, { useState, useEffect } from 'react';
-import './App.css';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Button } from './components/ui/Button';
+import { Card, CardContent, CardHeader, CardTitle } from './components/ui/Card';
+import PlayerProfile from './components/gamification/PlayerProfile';
+import { StoryGrid } from './components/story/StoryCard';
+import StoryReader from './components/story/StoryReader';
+import FlashcardMode from './components/learning/FlashcardMode';
 import StoryGenerator from './components/StoryGenerator';
-import StoryDisplay from './components/StoryDisplay';
+import MobileApp from './components/mobile/MobileApp';
 import configService from './services/configService';
 import apiService from './services/apiService';
 
 function App() {
-  const [currentStory, setCurrentStory] = useState(null);
+  // Device detection
+  const [isMobile, setIsMobile] = useState(false);
+
+  // App state
+  const [currentView, setCurrentView] = useState('home'); // home, create, read, learn
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [appConfig, setAppConfig] = useState(null);
-  const [connectionStatus, setConnectionStatus] = useState('connecting');
+
+  // Player state
+  const [player, setPlayer] = useState({
+    name: 'Young Reader',
+    level: 1,
+    currentXP: 150,
+    xpToNext: 300,
+    totalXP: 150,
+    streak: 3,
+    storiesRead: 12,
+    wordsLearned: 45,
+    achievements: [
+      { id: 'first-story', title: 'First Story', unlocked: true },
+      { id: 'word-wizard', title: 'Word Wizard', unlocked: true },
+      { id: 'speed-reader', title: 'Speed Reader', unlocked: false }
+    ]
+  });
+
+  // Stories state
+  const [stories, setStories] = useState([
+    {
+      id: 1,
+      title: 'The Magic Forest Adventure',
+      topic: 'Magic and friendship',
+      age: 8,
+      preview: 'Emma discovered a hidden door behind the old oak tree that led to a magical forest filled with talking animals and glowing flowers...',
+      englishText: 'Emma discovered a hidden door behind the old oak tree that led to a magical forest filled with talking animals and glowing flowers. She met a wise owl named Oliver who taught her about friendship and courage. Together, they helped a lost bunny find its way home through the enchanted woods.',
+      hebrewTranslation: 'אמה גילתה דלת נסתרת מאחורי עץ האלון הישן שהובילה ליער קסום מלא בחיות מדברות ופרחים זוהרים. היא פגשה ינשוף חכם בשם אוליבר שלימד אותה על חברות ואומץ. יחד, הם עזרו לארנב אבוד למצוא את דרכו הביתה דרך היער הקסום.',
+      wordCount: 58,
+      estimatedReadTime: 1,
+      difficulty: 'easy',
+      xpReward: 25,
+      isRead: true,
+      readProgress: 1.0,
+      wordTranslations: {
+        'magical': 'קסום',
+        'forest': 'יער',
+        'friendship': 'חברות',
+        'courage': 'אומץ',
+        'adventure': 'הרפתקה'
+      }
+    },
+    {
+      id: 2,
+      title: 'Space Explorer Sarah',
+      topic: 'Space adventure',
+      age: 10,
+      preview: 'Sarah built a rocket ship in her backyard and traveled to distant planets where she made friends with alien creatures...',
+      englishText: 'Sarah built a rocket ship in her backyard and traveled to distant planets where she made friends with alien creatures who taught her about the stars and planets.',
+      hebrewTranslation: 'שרה בנתה ספינת חלל בחצר האחורית שלה ונסעה לכוכבי לכת רחוקים שבהם התיידדה עם יצורים חייזרים שלימדו אותה על הכוכבים והכוכבי לכת.',
+      wordCount: 32,
+      estimatedReadTime: 1,
+      difficulty: 'medium',
+      xpReward: 35,
+      isRead: false,
+      readProgress: 0,
+      wordTranslations: {
+        'space': 'חלל',
+        'rocket': 'רקטה',
+        'planet': 'כוכב לכת',
+        'alien': 'חייזר',
+        'stars': 'כוכבים'
+      }
+    }
+  ]);
+
+  const [currentStory, setCurrentStory] = useState(null);
+  const [currentWords, setCurrentWords] = useState([]);
 
   useEffect(() => {
+    // Mobile detection using Wroblewski's best practices
+    const detectMobile = () => {
+      const userAgent = navigator.userAgent || navigator.vendor || window.opera;
+      const screenWidth = window.innerWidth;
+      const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+      // Primary: Screen width (mobile-first breakpoint)
+      const isMobileWidth = screenWidth < 768;
+
+      // Secondary: Touch capability
+      const isTouchDevice = hasTouch;
+
+      // Tertiary: User agent (less reliable)
+      const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(userAgent);
+
+      // Mobile-first decision: prioritize smaller screens and touch
+      return isMobileWidth || (isTouchDevice && screenWidth < 1024);
+    };
+
+    setIsMobile(detectMobile());
+
+    // Listen for resize events to adapt
+    const handleResize = () => {
+      setIsMobile(detectMobile());
+    };
+
+    window.addEventListener('resize', handleResize);
     initializeApp();
+
+    return () => window.removeEventListener('resize', handleResize);
   }, []);
 
   const initializeApp = async () => {
     try {
       setIsLoading(true);
       setError(null);
-      setConnectionStatus('connecting');
 
-      // Initialize configuration service
+      // Initialize services
       await configService.initialize();
-
-      // Initialize API service
       await apiService.initialize();
-
-      // Test backend connection
-      try {
-        await apiService.checkHealth();
-        setConnectionStatus('connected');
-      } catch (healthError) {
-        console.warn('Backend health check failed:', healthError);
-        setConnectionStatus('disconnected');
-      }
 
       // Load app configuration
       setAppConfig({
         name: configService.get('app.name', 'English Stories'),
         theme: configService.getTheme(),
         features: {
-          storyGeneration: configService.isFeatureEnabled('storyGeneration'),
-          translation: configService.isFeatureEnabled('translation'),
-          storyHistory: configService.isFeatureEnabled('storyHistory')
+          storyGeneration: true,
+          translation: true,
+          storyHistory: true,
+          gamification: true
         }
       });
 
       setIsLoading(false);
-
     } catch (initError) {
       console.error('App initialization failed:', initError);
       setError(`Failed to initialize application: ${initError.message}`);
-      setConnectionStatus('error');
       setIsLoading(false);
     }
   };
 
   const handleStoryGenerated = (story) => {
-    setCurrentStory(story);
-    setError(null);
+    // Map backend response to frontend structure
+    const storyContent = story.content || '';
+    const wordCount = story.word_count || story.wordCount || (storyContent ? storyContent.split(' ').length : 0);
 
-    // Scroll to story display
-    setTimeout(() => {
-      const storyElement = document.querySelector('.story-display');
-      if (storyElement) {
-        storyElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 100);
+    const newStory = {
+      ...story,
+      id: Date.now(),
+      // Map backend 'content' field to frontend 'englishText'
+      englishText: storyContent,
+      // Generate title from topic if not provided
+      title: story.title || `${story.topic.charAt(0).toUpperCase() + story.topic.slice(1)} Adventure`,
+      // Create preview from first 100 characters
+      preview: storyContent ? storyContent.substring(0, 100) + (storyContent.length > 100 ? '...' : '') : '',
+      // Initialize empty translation fields
+      hebrewTranslation: '',
+      wordTranslations: {},
+      // Set word count
+      wordCount: wordCount,
+      // Set calculated fields
+      isRead: false,
+      readProgress: 0,
+      xpReward: Math.max(20, story.age * 3),
+      difficulty: story.age < 8 ? 'easy' : story.age < 12 ? 'medium' : 'hard',
+      estimatedReadTime: Math.ceil(wordCount / 100)
+    };
+
+    setStories(prev => [newStory, ...prev]);
+    setCurrentView('home');
+    setError(null);
+  };
+
+  const handleStoryRead = (story) => {
+    setCurrentStory(story);
+    setCurrentView('read');
+  };
+
+  const handleStoryComplete = (story, stats) => {
+    // Update story as read
+    setStories(prev => prev.map(s =>
+      s.id === story.id
+        ? { ...s, isRead: true, readProgress: 1.0 }
+        : s
+    ));
+
+    // Update player XP
+    setPlayer(prev => ({
+      ...prev,
+      currentXP: prev.currentXP + stats.xp,
+      totalXP: prev.totalXP + stats.xp,
+      storiesRead: prev.storiesRead + 1,
+      wordsLearned: prev.wordsLearned + stats.wordsRead
+    }));
+
+    // Return to home
+    setCurrentView('home');
+    setCurrentStory(null);
+  };
+
+  const handleStartLearning = (story) => {
+    // Extract words for flashcard practice
+    const words = Object.entries(story.wordTranslations || {}).map(([english, hebrew], index) => ({
+      id: index + 1,
+      english,
+      hebrew,
+      difficulty: 1,
+      lastReviewed: null
+    }));
+
+    setCurrentWords(words);
+    setCurrentView('learn');
+  };
+
+  const handleLearningComplete = (stats) => {
+    // Update player with learning XP
+    setPlayer(prev => ({
+      ...prev,
+      currentXP: prev.currentXP + stats.xpEarned,
+      totalXP: prev.totalXP + stats.xpEarned,
+      wordsLearned: prev.wordsLearned + stats.correct
+    }));
+
+    setCurrentView('home');
+    setCurrentWords([]);
   };
 
   const handleError = (errorMessage) => {
     setError(errorMessage);
-
-    // Auto-clear error after 10 seconds
-    setTimeout(() => {
-      setError(null);
-    }, 10000);
-  };
-
-  const handleRetryConnection = async () => {
-    await initializeApp();
-  };
-
-  const clearError = () => {
-    setError(null);
-  };
-
-  const clearCurrentStory = () => {
-    setCurrentStory(null);
+    setTimeout(() => setError(null), 10000);
   };
 
   if (isLoading) {
     return (
-      <div className="app loading">
-        <div className="loading-container">
-          <div className="loading-spinner large"></div>
-          <h2>Loading English Stories</h2>
-          <p>Initializing application...</p>
-        </div>
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50 flex items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="text-center"
+        >
+          <div className="w-20 h-20 bg-gradient-to-r from-primary-500 to-primary-600 rounded-full mx-auto mb-6 flex items-center justify-center">
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+              className="text-white text-2xl"
+            >
+              📚
+            </motion.div>
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Loading English Stories</h2>
+          <p className="text-gray-600">Preparing your learning adventure...</p>
+        </motion.div>
       </div>
     );
   }
 
-  if (!appConfig) {
-    return (
-      <div className="app error">
-        <div className="error-container">
-          <h2>Configuration Error</h2>
-          <p>Failed to load application configuration.</p>
-          <button onClick={handleRetryConnection} className="retry-button">
-            Retry
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="app"
-      style={{
-        '--primary-color': appConfig.theme?.primaryColor || '#2196F3',
-        '--secondary-color': appConfig.theme?.secondaryColor || '#FFC107',
-        '--background-color': appConfig.theme?.backgroundColor || '#FAFAFA',
-        '--text-color': appConfig.theme?.textColor || '#212121',
-        '--error-color': appConfig.theme?.errorColor || '#F44336',
-        '--success-color': appConfig.theme?.successColor || '#4CAF50'
-      }}
+  // Navigation component
+  const Navigation = () => (
+    <motion.nav
+      initial={{ y: -50, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      className="bg-white/90 backdrop-blur-sm border-b border-gray-200 sticky top-0 z-40"
     >
-      <header className="app-header">
-        <div className="header-content">
-          <h1 className="app-title">{appConfig.name}</h1>
-          <p className="app-subtitle">
-            Create engaging stories and learn Hebrew translations
-          </p>
+      <div className="max-w-6xl mx-auto px-4 py-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setCurrentView('home')}
+              className="text-2xl font-display font-bold text-primary-600"
+            >
+              📚 English Stories
+            </motion.button>
+          </div>
 
-          {/* Connection status indicator */}
-          <div className={`connection-status ${connectionStatus}`}>
-            <span className="status-dot"></span>
-            <span className="status-text">
-              {connectionStatus === 'connected' && 'Connected to server'}
-              {connectionStatus === 'connecting' && 'Connecting...'}
-              {connectionStatus === 'disconnected' && 'Server unavailable'}
-              {connectionStatus === 'error' && 'Connection error'}
-            </span>
-            {connectionStatus !== 'connected' && (
-              <button onClick={handleRetryConnection} className="retry-connection">
-                Retry
-              </button>
-            )}
+          <div className="flex items-center space-x-3">
+            <PlayerProfile player={player} compact={true} />
           </div>
         </div>
-      </header>
+      </div>
+    </motion.nav>
+  );
 
-      <main className="app-main">
-        {/* Global error display */}
+  // Home view
+  const HomeView = () => (
+    <div className="max-w-6xl mx-auto px-4 py-8 space-y-8">
+      {/* Hero Section */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="text-center mb-12"
+      >
+        <h1 className="text-4xl md:text-5xl font-display font-bold text-gray-900 mb-4">
+          Welcome back, {player.name}! 🌟
+        </h1>
+        <p className="text-xl text-gray-600 mb-8">
+          Ready for your next learning adventure?
+        </p>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+        >
+          <Button
+            onClick={() => setCurrentView('create')}
+            size="xl"
+            className="text-lg px-8 py-4"
+          >
+            🚀 Create New Story
+          </Button>
+        </motion.div>
+      </motion.div>
+
+      {/* Player Stats */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+      >
+        <PlayerProfile player={player} />
+      </motion.div>
+
+      {/* Stories Grid */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.4 }}
+        className="space-y-6"
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl font-bold text-gray-900">Your Stories</h2>
+          <Button
+            variant="outline"
+            onClick={() => setCurrentView('create')}
+          >
+            + Add Story
+          </Button>
+        </div>
+
+        <StoryGrid
+          stories={stories}
+          onRead={handleStoryRead}
+          onStartLearning={handleStartLearning}
+          loading={false}
+        />
+      </motion.div>
+    </div>
+  );
+
+  // Mobile-first: Render mobile version for mobile devices
+  if (isMobile) {
+    return <MobileApp />;
+  }
+
+  // Desktop version (original)
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50">
+      {/* Mobile Switch Button for Testing */}
+      <button
+        onClick={() => setIsMobile(true)}
+        className="fixed top-4 left-4 z-50 bg-primary-500 text-white px-3 py-2 rounded-lg text-sm"
+      >
+        📱 Switch to Mobile
+      </button>
+
+      {/* Global Error Display */}
+      <AnimatePresence>
         {error && (
-          <div className="error-banner" role="alert">
-            <div className="error-content">
-              <span className="error-icon">⚠️</span>
-              <span className="error-message">{error}</span>
-              <button onClick={clearError} className="error-close" aria-label="Dismiss error">
+          <motion.div
+            initial={{ opacity: 0, y: -50 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -50 }}
+            className="fixed top-4 right-4 z-50 bg-red-500 text-white px-6 py-4 rounded-2xl shadow-lg max-w-md"
+          >
+            <div className="flex items-center space-x-3">
+              <span>⚠️</span>
+              <span>{error}</span>
+              <button
+                onClick={() => setError(null)}
+                className="ml-auto text-white hover:text-gray-200"
+              >
                 ✕
               </button>
             </div>
-          </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Navigation */}
+      {currentView !== 'read' && currentView !== 'learn' && <Navigation />}
+
+      {/* Main Content */}
+      <AnimatePresence mode="wait">
+        {currentView === 'home' && (
+          <motion.div
+            key="home"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <HomeView />
+          </motion.div>
         )}
 
-        {/* Main content area */}
-        <div className="content-container">
-          {/* Story Generator Section */}
-          {appConfig.features.storyGeneration && (
-            <section className="generator-section">
-              <StoryGenerator
-                onStoryGenerated={handleStoryGenerated}
-                onError={handleError}
-              />
-            </section>
-          )}
-
-          {/* Story Display Section */}
-          {appConfig.features.translation && (
-            <section className="display-section">
-              <StoryDisplay
-                story={currentStory}
-                onError={handleError}
-              />
-              {currentStory && (
-                <div className="story-actions">
-                  <button
-                    onClick={clearCurrentStory}
-                    className="clear-story-button"
-                    aria-label="Clear current story and create a new one"
-                  >
-                    Create New Story
-                  </button>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* Feature disabled messages */}
-          {!appConfig.features.storyGeneration && (
-            <div className="feature-disabled">
-              <h2>Story Generation Unavailable</h2>
-              <p>Story generation is currently disabled.</p>
+        {currentView === 'create' && (
+          <motion.div
+            key="create"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="max-w-4xl mx-auto px-4 py-8"
+          >
+            <div className="mb-6">
+              <Button
+                variant="ghost"
+                onClick={() => setCurrentView('home')}
+              >
+                ← Back to Stories
+              </Button>
             </div>
-          )}
+            <Card className="bg-white shadow-xl">
+              <CardHeader>
+                <CardTitle className="text-center text-2xl">Create Your Story ✨</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <StoryGenerator
+                  onStoryGenerated={handleStoryGenerated}
+                  onError={handleError}
+                />
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
 
-          {!appConfig.features.translation && (
-            <div className="feature-disabled">
-              <h2>Translation Unavailable</h2>
-              <p>Translation features are currently disabled.</p>
-            </div>
-          )}
-        </div>
-      </main>
+        {currentView === 'read' && currentStory && (
+          <motion.div
+            key="read"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <StoryReader
+              story={currentStory}
+              onComplete={handleStoryComplete}
+              onClose={() => setCurrentView('home')}
+            />
+          </motion.div>
+        )}
 
-      <footer className="app-footer">
-        <div className="footer-content">
-          <p>
-            English Stories - Learn Hebrew through storytelling
-          </p>
-          <p className="footer-note">
-            Stories are generated using AI. Translations are provided for educational purposes.
-          </p>
-        </div>
-      </footer>
-
-      {/* Accessibility announcements */}
-      <div
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-        className="sr-only"
-      >
-        {connectionStatus === 'connected' && 'Application ready'}
-        {connectionStatus === 'disconnected' && 'Server connection lost'}
-        {currentStory && `New story generated: ${currentStory.topic}`}
-      </div>
+        {currentView === 'learn' && currentWords.length > 0 && (
+          <motion.div
+            key="learn"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <FlashcardMode
+              words={currentWords}
+              onComplete={handleLearningComplete}
+              onClose={() => setCurrentView('home')}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

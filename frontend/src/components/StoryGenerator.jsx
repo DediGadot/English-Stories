@@ -1,12 +1,14 @@
 /**
- * Story Generator Component
+ * Story Generator Component - Gamified Modern Version
  *
  * Form for generating new stories with topic and age inputs.
- * All validation rules and UI settings from configuration.
+ * Features gamified UI elements and modern Tailwind styling.
  */
 
 import React, { useState, useEffect } from 'react';
-import './StoryGenerator.css';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';
+import { Button } from './ui/Button';
 import configService from '../services/configService';
 import apiService from '../services/apiService';
 
@@ -18,7 +20,6 @@ const StoryGenerator = ({ onStoryGenerated, onError }) => {
   const [config, setConfig] = useState(null);
 
   useEffect(() => {
-    // Load configuration when component mounts
     const loadConfig = async () => {
       try {
         await configService.initialize();
@@ -29,7 +30,6 @@ const StoryGenerator = ({ onStoryGenerated, onError }) => {
           animations: configService.getAnimationSettings()
         });
       } catch (error) {
-        console.error('Failed to load configuration:', error);
         onError && onError('Failed to load application configuration');
       }
     };
@@ -88,8 +88,6 @@ const StoryGenerator = ({ onStoryGenerated, onError }) => {
       setAge(8);
 
     } catch (error) {
-      console.error('Story generation failed:', error);
-
       let errorMessage = 'Failed to generate story. Please try again.';
 
       if (error.status === 429) {
@@ -110,7 +108,6 @@ const StoryGenerator = ({ onStoryGenerated, onError }) => {
 
   const handleTopicChange = (event) => {
     setTopic(event.target.value);
-    // Clear topic error when user starts typing
     if (errors.topic) {
       setErrors(prev => ({ ...prev, topic: null }));
     }
@@ -118,7 +115,6 @@ const StoryGenerator = ({ onStoryGenerated, onError }) => {
 
   const handleAgeChange = (event) => {
     setAge(parseInt(event.target.value, 10));
-    // Clear age error when user changes age
     if (errors.age) {
       setErrors(prev => ({ ...prev, age: null }));
     }
@@ -133,7 +129,7 @@ const StoryGenerator = ({ onStoryGenerated, onError }) => {
     for (let i = minAge; i <= maxAge; i++) {
       options.push(
         <option key={i} value={i}>
-          {i}
+          {i} years old
         </option>
       );
     }
@@ -143,116 +139,212 @@ const StoryGenerator = ({ onStoryGenerated, onError }) => {
 
   if (!config) {
     return (
-      <div className="story-generator loading">
-        <div className="loading-spinner">Loading...</div>
+      <div className="flex items-center justify-center p-8">
+        <motion.div
+          animate={{ rotate: 360 }}
+          transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+          className="w-8 h-8 border-4 border-primary-500 border-t-transparent rounded-full"
+        />
+        <span className="ml-3 text-gray-600">Loading...</span>
       </div>
     );
   }
 
   return (
-    <div
-      className="story-generator"
-      style={{
-        '--primary-color': config.theme?.primaryColor || '#2196F3',
-        '--error-color': config.theme?.errorColor || '#F44336',
-        '--animation-duration': `${config.animations?.durationNormal || 300}ms`
-      }}
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="max-w-2xl mx-auto space-y-6"
     >
-      <div className="generator-header">
-        <h2>Create a New Story</h2>
-        <p>Tell us what kind of story you'd like to hear!</p>
-      </div>
-
-      <form onSubmit={handleSubmit} className="generator-form" noValidate>
-        <div className="form-group">
-          <label htmlFor="topic" className="form-label">
-            Story Topic *
-          </label>
-          <input
-            id="topic"
-            type="text"
-            value={topic}
-            onChange={handleTopicChange}
-            disabled={isGenerating}
-            className={`form-input ${errors.topic ? 'error' : ''}`}
-            placeholder="e.g., space adventure, magical forest, friendly dragon"
-            aria-required="true"
-            aria-describedby={errors.topic ? 'topic-error' : undefined}
-            autoFocus
-          />
-          {errors.topic && (
-            <div id="topic-error" className="error-message" role="alert">
-              {errors.topic}
-            </div>
-          )}
-          <div className="form-hint">
-            What would you like your story to be about?
-          </div>
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="age" className="form-label">
-            Age *
-          </label>
-          <select
-            id="age"
-            value={age}
-            onChange={handleAgeChange}
-            disabled={isGenerating}
-            className={`form-select ${errors.age ? 'error' : ''}`}
-            aria-required="true"
-            aria-describedby={errors.age ? 'age-error' : undefined}
-          >
-            {generateAgeOptions()}
-          </select>
-          {errors.age && (
-            <div id="age-error" className="error-message" role="alert">
-              {errors.age}
-            </div>
-          )}
-          <div className="form-hint">
-            How old is the listener? This helps us create age-appropriate content.
-          </div>
-        </div>
-
-        <button
-          type="submit"
-          disabled={isGenerating}
-          className={`generate-button ${isGenerating ? 'generating' : ''}`}
-          aria-describedby={isGenerating ? 'generating-status' : undefined}
+      {/* Header */}
+      <div className="text-center space-y-2">
+        <motion.h2
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ delay: 0.2 }}
+          className="text-3xl font-bold text-gray-900"
         >
-          {isGenerating ? (
-            <>
-              <span className="button-spinner"></span>
-              Generating Story...
-            </>
-          ) : (
-            'Generate Story'
-          )}
-        </button>
-
-        {isGenerating && (
-          <div
-            id="generating-status"
-            className="generating-status"
-            role="status"
-            aria-live="polite"
-          >
-            Creating your story... This may take a few seconds.
-          </div>
-        )}
-      </form>
-
-      <div className="generator-tips">
-        <h3>💡 Tips for Great Stories</h3>
-        <ul>
-          <li>Be specific: "underwater adventure with dolphins" works better than just "adventure"</li>
-          <li>Include characters: "brave princess" or "curious scientist"</li>
-          <li>Add settings: "magical forest," "space station," or "ancient castle"</li>
-          <li>Think about emotions: "friendship," "discovery," or "helping others"</li>
-        </ul>
+          ✨ Create Your Story
+        </motion.h2>
+        <p className="text-lg text-gray-600">
+          Tell us what kind of adventure you'd like to hear!
+        </p>
       </div>
-    </div>
+
+      {/* Main Form */}
+      <Card className="bg-gradient-to-br from-white to-blue-50 shadow-xl border-2 border-primary-100">
+        <CardContent className="p-8">
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Topic Input */}
+            <div className="space-y-3">
+              <label htmlFor="topic" className="block text-lg font-semibold text-gray-900">
+                🎭 Story Topic *
+              </label>
+              <motion.div
+                whileFocus={{ scale: 1.02 }}
+                transition={{ type: "spring", stiffness: 300 }}
+              >
+                <input
+                  id="topic"
+                  type="text"
+                  value={topic}
+                  onChange={handleTopicChange}
+                  disabled={isGenerating}
+                  className={`w-full px-4 py-4 text-lg border-2 rounded-2xl transition-all duration-200
+                    ${errors.topic
+                      ? 'border-red-300 bg-red-50 focus:border-red-500 focus:ring-red-200'
+                      : 'border-gray-300 bg-white focus:border-primary-500 focus:ring-primary-200'
+                    }
+                    focus:outline-none focus:ring-4 disabled:opacity-50 disabled:cursor-not-allowed
+                    placeholder-gray-400`}
+                  placeholder="e.g., space adventure, magical forest, friendly dragon"
+                  autoFocus
+                />
+              </motion.div>
+
+              <AnimatePresence>
+                {errors.topic && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    className="flex items-center space-x-2 text-red-600 text-sm"
+                  >
+                    <span>⚠️</span>
+                    <span>{errors.topic}</span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <p className="text-sm text-gray-500 flex items-center space-x-2">
+                <span>💡</span>
+                <span>What would you like your story to be about?</span>
+              </p>
+            </div>
+
+            {/* Age Selector */}
+            <div className="space-y-3">
+              <label htmlFor="age" className="block text-lg font-semibold text-gray-900">
+                🎂 Age *
+              </label>
+              <motion.div
+                whileFocus={{ scale: 1.02 }}
+                transition={{ type: "spring", stiffness: 300 }}
+              >
+                <select
+                  id="age"
+                  value={age}
+                  onChange={handleAgeChange}
+                  disabled={isGenerating}
+                  className={`w-full px-4 py-4 text-lg border-2 rounded-2xl transition-all duration-200
+                    ${errors.age
+                      ? 'border-red-300 bg-red-50 focus:border-red-500 focus:ring-red-200'
+                      : 'border-gray-300 bg-white focus:border-primary-500 focus:ring-primary-200'
+                    }
+                    focus:outline-none focus:ring-4 disabled:opacity-50 disabled:cursor-not-allowed`}
+                >
+                  {generateAgeOptions()}
+                </select>
+              </motion.div>
+
+              <AnimatePresence>
+                {errors.age && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    className="flex items-center space-x-2 text-red-600 text-sm"
+                  >
+                    <span>⚠️</span>
+                    <span>{errors.age}</span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <p className="text-sm text-gray-500 flex items-center space-x-2">
+                <span>🎯</span>
+                <span>How old is the listener? This helps us create age-appropriate content.</span>
+              </p>
+            </div>
+
+            {/* Submit Button */}
+            <motion.div
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              <Button
+                type="submit"
+                disabled={isGenerating}
+                size="xl"
+                className="w-full text-xl py-6 bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 disabled:opacity-50"
+              >
+                {isGenerating ? (
+                  <div className="flex items-center justify-center space-x-3">
+                    <motion.div
+                      animate={{ rotate: 360 }}
+                      transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                      className="w-6 h-6 border-3 border-white border-t-transparent rounded-full"
+                    />
+                    <span>Creating Magic...</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center space-x-2">
+                    <span>🚀</span>
+                    <span>Generate My Story</span>
+                  </div>
+                )}
+              </Button>
+            </motion.div>
+
+            {/* Loading Status */}
+            <AnimatePresence>
+              {isGenerating && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  className="text-center p-4 bg-blue-50 rounded-2xl border border-blue-200"
+                >
+                  <p className="text-blue-700 font-medium">
+                    ✨ Creating your story... This may take a few seconds!
+                  </p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Tips Section */}
+      <Card className="bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-200">
+        <CardHeader>
+          <CardTitle className="flex items-center space-x-2 text-orange-800">
+            <span>💡</span>
+            <span>Tips for Amazing Stories</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="grid gap-3 text-sm text-orange-700">
+            <div className="flex items-start space-x-3">
+              <span className="text-lg">🎯</span>
+              <span><strong>Be specific:</strong> "underwater adventure with dolphins" works better than just "adventure"</span>
+            </div>
+            <div className="flex items-start space-x-3">
+              <span className="text-lg">👤</span>
+              <span><strong>Include characters:</strong> "brave princess" or "curious scientist"</span>
+            </div>
+            <div className="flex items-start space-x-3">
+              <span className="text-lg">🏰</span>
+              <span><strong>Add settings:</strong> "magical forest," "space station," or "ancient castle"</span>
+            </div>
+            <div className="flex items-start space-x-3">
+              <span className="text-lg">❤️</span>
+              <span><strong>Think about emotions:</strong> "friendship," "discovery," or "helping others"</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 };
 
