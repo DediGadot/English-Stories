@@ -474,6 +474,139 @@ def start_frontend(port: int, force_kill: bool, logger: logging.Logger,
         return False, None
 
 
+def start_alternative_frontend(port: int, force_kill: bool, logger: logging.Logger,
+                              process_manager: ProcessManager) -> Tuple[bool, Optional[subprocess.Popen]]:
+    """Start the alternative static frontend using Python's built-in HTTP server"""
+    logger.info(f"=== STARTING ALTERNATIVE STATIC FRONTEND ===" )
+    logger.info(f"Requested port: {port}")
+    logger.info(f"Force kill enabled: {force_kill}")
+
+    # Check if port is free
+    logger.debug(f"Checking if port {port} is available...")
+    if not find_free_port(port, 1):
+        logger.warning(f"Port {port} is NOT available")
+        if force_kill:
+            logger.info(f"Attempting to kill process on port {port}...")
+            if not kill_process_on_port(port, logger):
+                # Try alternative port
+                alt_port = find_free_port(port + 1)
+                if alt_port:
+                    logger.warning(f"Kill failed, using alternative port {alt_port}")
+                    port = alt_port
+                else:
+                    logger.error(f"Cannot free port {port} and no alternatives available")
+                    return False, None
+        else:
+            alt_port = find_free_port(port + 1)
+            if alt_port:
+                logger.warning(f"Port {port} occupied, using {alt_port}")
+                port = alt_port
+            else:
+                logger.error(f"Port {port} occupied, use --force-kill or choose different port")
+                return False, None
+    else:
+        logger.info(f"Port {port} is available for static frontend")
+
+    project_root = Path(__file__).parent
+    frontend_public_dir = project_root / "frontend" / "public"
+    log_dir = project_root / "logs"
+    log_dir.mkdir(exist_ok=True)
+
+    # Verify static frontend files exist
+    index_file = frontend_public_dir / "index.html"
+    main_js_file = frontend_public_dir / "main.js"
+
+    if not index_file.exists():
+        logger.error(f"Static frontend index.html not found: {index_file}")
+        return False, None
+
+    if not main_js_file.exists():
+        logger.warning(f"Static frontend main.js not found: {main_js_file}")
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    frontend_log = log_dir / f"frontend_alternative_{timestamp}.log"
+
+    logger.info(f"=== LAUNCHING STATIC FRONTEND SERVER ===")
+    logger.debug(f"Serving from directory: {frontend_public_dir}")
+    logger.debug(f"Frontend log file: {frontend_log}")
+
+    # Start Python HTTP server
+    try:
+        cmd = [
+            sys.executable,  # Use same Python interpreter
+            "-m", "http.server",
+            str(port)
+        ]
+        logger.info(f"Static frontend command: {' '.join(cmd)}")
+
+        with open(frontend_log, 'w') as log_file:
+            logger.debug(f"Opening static frontend log file for writing: {frontend_log}")
+            proc = subprocess.Popen(
+                cmd,
+                cwd=frontend_public_dir,
+                stdout=log_file,
+                stderr=subprocess.STDOUT,
+                preexec_fn=os.setsid  # Create new process group
+            )
+
+        logger.info(f"Static frontend process started with PID: {proc.pid}")
+
+        # Give it a moment to start (Python HTTP server starts very quickly)
+        logger.debug("Waiting 1 second for static frontend to initialize...")
+        time.sleep(1)
+
+        poll_result = proc.poll()
+        logger.debug(f"Process poll result after 1s: {poll_result}")
+        if poll_result is not None:
+            logger.error(f"Static frontend process exited early with code {poll_result}")
+            logger.error(f"Check frontend log for details: {frontend_log}")
+            try:
+                with open(frontend_log, 'r') as f:
+                    log_content = f.read()
+                    logger.error(f"Static frontend log content:\n{log_content}")
+            except Exception as log_read_error:
+                logger.error(f"Could not read frontend log: {log_read_error}")
+            return False, None
+
+        # Verify it's actually serving
+        logger.info(f"=== VERIFYING STATIC FRONTEND HEALTH ===")
+        try:
+            import requests
+            frontend_url = f"http://localhost:{port}/"
+            logger.debug(f"Frontend health check URL: {frontend_url}")
+            logger.debug("Making frontend health check request...")
+
+            response = requests.get(frontend_url, timeout=5)
+            logger.debug(f"Frontend health check response status: {response.status_code}")
+            logger.debug(f"Frontend health check response headers: {dict(response.headers)}")
+
+            if response.status_code == 200:
+                logger.info(f"✅ Static frontend health check PASSED on port {port}")
+                process_manager.add_process(proc, str(frontend_log))
+                return True, proc
+            else:
+                logger.error(f"❌ Static frontend health check FAILED: HTTP {response.status_code}")
+                logger.error(f"Response: {response.text[:200]}")
+                proc.terminate()
+                return False, None
+        except ImportError:
+            # requests not available, assume it's working
+            logger.warning("requests module not available, skipping HTTP health check")
+            logger.info(f"Static frontend assumed started on port {port} (health check skipped)")
+            process_manager.add_process(proc, str(frontend_log))
+            return True, proc
+        except Exception as e:
+            logger.error(f"❌ Static frontend health check EXCEPTION: {type(e).__name__}: {e}")
+            logger.debug(f"Health check exception details:", exc_info=True)
+            proc.terminate()
+            return False, None
+
+    except Exception as e:
+        logger.error(f"❌ Failed to start static frontend process: {type(e).__name__}: {e}")
+        logger.debug(f"Static frontend startup exception details:", exc_info=True)
+        return False, None
+
+
 def main():
     """Main entry point - keep it simple"""
     parser = argparse.ArgumentParser(
@@ -481,9 +614,12 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s                          # Start both services on default ports
+  %(prog)s                          # Start both services on default ports (React)
+  %(prog)s --static                 # Start with static HTML frontend
+  %(prog)s --use-alternative-frontend # Start with static HTML frontend (long form)
   %(prog)s --backend-only           # Start only backend
-  %(prog)s --frontend-only          # Start only frontend
+  %(prog)s --frontend-only          # Start only frontend (React)
+  %(prog)s --frontend-only --static # Start only static frontend
   %(prog)s --backend-port 5001      # Use custom backend port
   %(prog)s --force-kill             # Kill processes on occupied ports
   %(prog)s --wait                   # Keep running until Ctrl+C
@@ -510,6 +646,9 @@ Examples:
                        help='Keep running until interrupted')
     parser.add_argument('--log-dir', type=Path, default=Path('./logs'),
                        help='Log directory (default: ./logs)')
+    parser.add_argument('--use-alternative-frontend', '--static',
+                       action='store_true', dest='use_alternative',
+                       help='Use the static HTML frontend instead of React app')
 
     args = parser.parse_args()
 
@@ -536,9 +675,17 @@ Examples:
             sys.exit(1)
 
     if not args.backend_only:
-        success, frontend_proc = start_frontend(
-            args.frontend_port, args.force_kill, logger, process_manager
-        )
+        if args.use_alternative:
+            logger.info("Using alternative static frontend")
+            success, frontend_proc = start_alternative_frontend(
+                args.frontend_port, args.force_kill, logger, process_manager
+            )
+        else:
+            logger.info("Using React frontend")
+            success, frontend_proc = start_frontend(
+                args.frontend_port, args.force_kill, logger, process_manager
+            )
+
         if not success:
             logger.error("Failed to start frontend")
             if backend_proc:
@@ -552,7 +699,8 @@ Examples:
         print(f"Backend:  http://localhost:{args.backend_port}")
         print(f"API:      http://localhost:{args.backend_port}/api/health")
     if frontend_proc:
-        print(f"Frontend: http://localhost:{args.frontend_port}")
+        frontend_type = "Static HTML" if args.use_alternative else "React App"
+        print(f"Frontend: http://localhost:{args.frontend_port} ({frontend_type})")
     print(f"Logs:     {args.log_dir}")
     print("="*60)
     print("Press Ctrl+C to stop all services")

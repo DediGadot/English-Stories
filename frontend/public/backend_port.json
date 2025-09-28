@@ -4,6 +4,6 @@
   "base_url": "http://0.0.0.0:5000",
   "api_url": "http://0.0.0.0:5000/api",
   "health_url": "http://0.0.0.0:5000/api/health",
-  "timestamp": 1759064929.4057987,
-  "pid": 277793
+  "timestamp": 1759068220.6086092,
+  "pid": 281982
 }
