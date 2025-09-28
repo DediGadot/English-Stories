@@ -194,6 +194,46 @@ def create_story():
                 session.commit()
                 session.refresh(story)
 
+                # Generate illustrations for scenes if enabled
+                from backend.config import get_config
+                from backend.services.illustration_service import IllustrationService
+
+                config = get_config()
+                illustration_config = config.get("illustration", {})
+                auto_generate = illustration_config.get("auto_generate", False)
+
+                if auto_generate and illustration_config.get("enabled", False):
+                    try:
+                        illustration_service = IllustrationService()
+                        logger.info(f"Generating illustrations for {len(scenes_data)} scenes")
+
+                        for scene in scenes_data:
+                            try:
+                                illustration_url = illustration_service.generate_scene_illustration(
+                                    scene_description=scene.visual_description,
+                                    story_context=f"{topic} story for age {age}",
+                                    age_group=age,
+                                    style_override=None
+                                )
+
+                                if illustration_url:
+                                    # Update scene with illustration URL
+                                    scene.illustration_url = illustration_url
+                                    logger.info(f"Generated illustration for scene {scene.scene_number}: {illustration_url}")
+                                else:
+                                    logger.warning(f"Failed to generate illustration for scene {scene.scene_number}")
+
+                            except Exception as e:
+                                logger.error(f"Error generating illustration for scene {scene.scene_number}: {e}")
+                                # Continue with other scenes even if one fails
+
+                        # Commit illustration URLs to database
+                        session.commit()
+
+                    except Exception as e:
+                        logger.error(f"Error initializing illustration service: {e}")
+                        # Continue without illustrations
+
                 # Build enhanced response
                 result = story.to_dict()
 
@@ -204,7 +244,7 @@ def create_story():
                         "text": scene.text,
                         "visual_description": scene.visual_description,
                         "key_vocabulary": scene.key_vocabulary,
-                        "illustration_url": None  # Will be populated by illustration service
+                        "illustration_url": getattr(scene, 'illustration_url', None)
                     }
                     for scene in scenes_data
                 ]

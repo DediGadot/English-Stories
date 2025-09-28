@@ -284,8 +284,49 @@
                     <button id="generateBtn" class="generate-btn w-full py-4 text-white font-bold text-xl rounded-xl">
                         <span class="generate-text">🚀 Create My Story!</span>
                         <div class="loading-spinner">
-                            <div class="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div>
-                            <span class="ml-2">Creating your magical story...</span>
+                            <div class="progress-container">
+                                <!-- Progress Bar -->
+                                <div class="progress-bar-container mb-4">
+                                    <div class="progress-bar bg-white bg-opacity-30 rounded-full h-3 overflow-hidden">
+                                        <div id="progressFill" class="progress-fill bg-white h-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                                    </div>
+                                    <div class="progress-percentage text-white text-sm mt-2 text-center">
+                                        <span id="progressPercent">0%</span>
+                                    </div>
+                                </div>
+
+                                <!-- Progress Steps -->
+                                <div class="progress-steps space-y-2">
+                                    <div class="progress-step flex items-center" id="step-analyzing">
+                                        <div class="step-icon w-5 h-5 mr-3 rounded-full border-2 border-white flex items-center justify-center">
+                                            <div class="step-spinner animate-spin w-3 h-3 border border-white border-t-transparent rounded-full hidden"></div>
+                                            <div class="step-check text-white text-xs hidden">✓</div>
+                                        </div>
+                                        <span class="step-text text-white text-sm">Analyzing your adventure preferences...</span>
+                                    </div>
+                                    <div class="progress-step flex items-center" id="step-generating">
+                                        <div class="step-icon w-5 h-5 mr-3 rounded-full border-2 border-white border-opacity-50 flex items-center justify-center">
+                                            <div class="step-spinner animate-spin w-3 h-3 border border-white border-t-transparent rounded-full hidden"></div>
+                                            <div class="step-check text-white text-xs hidden">✓</div>
+                                        </div>
+                                        <span class="step-text text-white text-sm opacity-50">Creating your magical story scenes...</span>
+                                    </div>
+                                    <div class="progress-step flex items-center" id="step-illustrating">
+                                        <div class="step-icon w-5 h-5 mr-3 rounded-full border-2 border-white border-opacity-50 flex items-center justify-center">
+                                            <div class="step-spinner animate-spin w-3 h-3 border border-white border-t-transparent rounded-full hidden"></div>
+                                            <div class="step-check text-white text-xs hidden">✓</div>
+                                        </div>
+                                        <span class="step-text text-white text-sm opacity-50">Preparing visual descriptions...</span>
+                                    </div>
+                                    <div class="progress-step flex items-center" id="step-finalizing">
+                                        <div class="step-icon w-5 h-5 mr-3 rounded-full border-2 border-white border-opacity-50 flex items-center justify-center">
+                                            <div class="step-spinner animate-spin w-3 h-3 border border-white border-t-transparent rounded-full hidden"></div>
+                                            <div class="step-check text-white text-xs hidden">✓</div>
+                                        </div>
+                                        <span class="step-text text-white text-sm opacity-50">Finalizing your adventure...</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </button>
 
@@ -345,6 +386,22 @@
             </div>
         </div>
     </main>
+
+    <!-- Debug Panel (hidden by default) -->
+    <div id="debugPanel" class="fixed bottom-4 right-4 bg-gray-900 text-green-400 p-4 rounded-lg shadow-lg max-w-md text-xs font-mono hidden">
+        <div class="flex justify-between items-center mb-2">
+            <span class="text-white font-bold">🐛 Debug Info</span>
+            <button id="debugToggle" class="text-green-400 hover:text-green-300">×</button>
+        </div>
+        <div id="debugContent">
+            <!-- Debug info will be populated here -->
+        </div>
+    </div>
+
+    <!-- Debug Toggle Button -->
+    <button id="debugShowButton" class="fixed bottom-4 right-4 bg-gray-800 text-green-400 px-3 py-2 rounded-full shadow-lg text-xs font-mono hover:bg-gray-700 transition-colors">
+        🐛 Debug
+    </button>
 
     <!-- Footer -->
     <footer class="bg-white py-8 mt-16">

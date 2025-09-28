@@ -5,7 +5,7 @@ const { defineConfig, devices } = require('@playwright/test');
 
 module.exports = defineConfig({
   testDir: './',
-  testMatch: 'e2e-tests.js',
+  testMatch: ['e2e-tests.js', 'playwright/**/*.test.js'],
 
   // Run tests in parallel but limit to avoid overwhelming OpenAI API
   fullyParallel: false,

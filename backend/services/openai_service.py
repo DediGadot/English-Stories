@@ -9,7 +9,7 @@ import logging
 import time
 from datetime import datetime, timedelta, timezone
 from threading import Lock
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 from types import SimpleNamespace
 
 import openai
@@ -90,6 +90,7 @@ class OpenAIService:
         self._prompt_tokens_used = 0
         self._completion_tokens_used = 0
         self._last_usage = None
+        self._temperature_warning_models: set[str] = set()
         self._setup_client()
 
     def _setup_client(self) -> None:
@@ -119,8 +120,28 @@ class OpenAIService:
             raise OpenAIError("OpenAI API key environment variable not set")
 
         try:
-            self._client = openai.OpenAI(api_key=api_key)
-            logger.info("OpenAI client initialized")
+            # Get timeout from config (default 60 seconds)
+            timeout = openai_config.get("timeout", 60)
+
+            # Create client with explicit timeout and connection settings
+            import httpx
+
+            # Configure httpx client with aggressive timeouts to prevent hanging
+            http_client = httpx.Client(
+                timeout=httpx.Timeout(
+                    connect=10.0,  # 10 seconds to connect
+                    read=float(timeout),  # Read timeout from config
+                    write=10.0,  # 10 seconds to write
+                    pool=5.0  # 5 seconds for connection pool
+                )
+            )
+
+            self._client = openai.OpenAI(
+                api_key=api_key,
+                timeout=float(timeout),
+                http_client=http_client
+            )
+            logger.info(f"OpenAI client initialized with {timeout}s timeout")
         except TypeError as exc:
             if is_testing:
                 logger.warning(
@@ -140,6 +161,58 @@ class OpenAIService:
             "multiplier": openai_config.get("retry_delay_multiplier", 2.0),
             "timeout": openai_config.get("timeout", 30),
         }
+
+    def _chat_token_params(self, max_token_value: int) -> Dict[str, int]:
+        """Return the correct token parameter name for chat completions."""
+        openai_config = self.config.get("openai", {})
+
+        override_param = openai_config.get("token_parameter")
+        if override_param:
+            return {override_param: max_token_value}
+
+        model = str(openai_config.get("model", ""))
+        model_lower = model.lower()
+
+        # Newer models (gpt-4.1, gpt-4o, gpt-5 family) migrated to max_completion_tokens
+        modern_keywords = ("gpt-5", "gpt-4.1", "gpt-4.2", "gpt-4o")
+        if any(keyword in model_lower for keyword in modern_keywords):
+            return {"max_completion_tokens": max_token_value}
+
+        return {"max_tokens": max_token_value}
+
+    def _chat_temperature_param(self, model: str, temperature: Optional[float]) -> Dict[str, float]:
+        """Return temperature parameter if the target model supports overrides."""
+
+        if temperature is None:
+            return {}
+
+        model_lower = model.lower()
+        modern_keywords = ("gpt-5", "gpt-4.1", "gpt-4.2", "gpt-4o")
+
+        if any(keyword in model_lower for keyword in modern_keywords):
+            # Newer Omni-style models currently ignore or reject non-default temperature.
+            if model_lower not in self._temperature_warning_models:
+                logger.warning(
+                    (
+                        "Model '%s' does not support custom temperature; "
+                        "skipping temperature parameter"
+                    ),
+                    model,
+                )
+                self._temperature_warning_models.add(model_lower)
+            return {}
+
+        return {"temperature": temperature}
+
+    def _build_chat_params(
+        self, model: str, *, temperature: Optional[float], max_token_value: int
+    ) -> Dict[str, Any]:
+        """Compose chat completion keyword arguments for the selected model."""
+
+        params: Dict[str, Any] = {}
+        params.update(self._chat_token_params(max_token_value))
+        params.update(self._chat_temperature_param(model, temperature))
+        return params
 
     def _should_retry(self, exception: Exception) -> bool:
         """Determine if an exception should trigger a retry"""
@@ -377,17 +450,67 @@ class OpenAIService:
         openai_config = self.config.get("openai", {})
         model = openai_config.get("model", "gpt-3.5-turbo")
         temperature = openai_config.get("temperature", 0.7)
+        chat_params = self._build_chat_params(
+            model, temperature=temperature, max_token_value=2000
+        )
 
         def _generate():
-            return self._client.chat.completions.create(
-                model=model,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
-                temperature=temperature,
-                max_tokens=2000,  # Increased for structured output
-            )
+            # Use asyncio with proper timeout handling to prevent hanging
+            import asyncio
+
+            timeout_seconds = self._get_retry_config().get("timeout", 60)
+
+            async def async_api_call():
+                # Create async OpenAI client for this call
+                import openai
+                import httpx
+
+                # Use async httpx client with aggressive timeouts
+                async_http_client = httpx.AsyncClient(
+                    timeout=httpx.Timeout(
+                        connect=5.0,  # 5 seconds to connect
+                        read=float(timeout_seconds),  # Read timeout from config
+                        write=5.0,  # 5 seconds to write
+                        pool=5.0  # 5 seconds for connection pool
+                    )
+                )
+
+                openai_config = self.config.get("openai", {})
+                api_key = openai_config.get("api_key") or self.config.get("OPENAI_API_KEY")
+
+                async_client = openai.AsyncOpenAI(
+                    api_key=api_key,
+                    timeout=float(timeout_seconds),
+                    http_client=async_http_client
+                )
+
+                try:
+                    response = await async_client.chat.completions.create(
+                        model=model,
+                        messages=[
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        **chat_params,
+                    )
+                    return response
+                finally:
+                    await async_http_client.aclose()
+                    await async_client.close()
+
+            # Run with asyncio timeout
+            try:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                try:
+                    return loop.run_until_complete(
+                        asyncio.wait_for(async_api_call(), timeout=timeout_seconds + 5)
+                    )
+                finally:
+                    loop.close()
+            except asyncio.TimeoutError:
+                logger.error(f"OpenAI API call timed out after {timeout_seconds + 5} seconds")
+                raise TimeoutError(f"OpenAI API call exceeded {timeout_seconds + 5} seconds")
 
         response = self._execute_with_retry(_generate)
 
@@ -687,17 +810,67 @@ If the word cannot be translated or is not a valid English word, respond with "U
         # Get generation parameters
         openai_config = self.config.get("openai", {})
         model = openai_config.get("model", "gpt-3.5-turbo")
+        chat_params = self._build_chat_params(
+            model, temperature=0.3, max_token_value=50
+        )
 
         def _translate():
-            return self._client.chat.completions.create(
-                model=model,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_prompt},
-                ],
-                temperature=0.3,  # Lower temperature for more consistent translations
-                max_tokens=50,  # Short response for single word
-            )
+            # Use asyncio with proper timeout handling to prevent hanging
+            import asyncio
+
+            timeout_seconds = self._get_retry_config().get("timeout", 60)
+
+            async def async_api_call():
+                # Create async OpenAI client for this call
+                import openai
+                import httpx
+
+                # Use async httpx client with aggressive timeouts
+                async_http_client = httpx.AsyncClient(
+                    timeout=httpx.Timeout(
+                        connect=5.0,  # 5 seconds to connect
+                        read=float(timeout_seconds),  # Read timeout from config
+                        write=5.0,  # 5 seconds to write
+                        pool=5.0  # 5 seconds for connection pool
+                    )
+                )
+
+                openai_config = self.config.get("openai", {})
+                api_key = openai_config.get("api_key") or self.config.get("OPENAI_API_KEY")
+
+                async_client = openai.AsyncOpenAI(
+                    api_key=api_key,
+                    timeout=float(timeout_seconds),
+                    http_client=async_http_client
+                )
+
+                try:
+                    response = await async_client.chat.completions.create(
+                        model=model,
+                        messages=[
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        **chat_params,
+                    )
+                    return response
+                finally:
+                    await async_http_client.aclose()
+                    await async_client.close()
+
+            # Run with asyncio timeout
+            try:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                try:
+                    return loop.run_until_complete(
+                        asyncio.wait_for(async_api_call(), timeout=timeout_seconds + 5)
+                    )
+                finally:
+                    loop.close()
+            except asyncio.TimeoutError:
+                logger.error(f"OpenAI translation call timed out after {timeout_seconds + 5} seconds")
+                raise TimeoutError(f"OpenAI translation call exceeded {timeout_seconds + 5} seconds")
 
         response = self._execute_with_retry(_translate)
 

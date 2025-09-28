@@ -1,0 +1,956 @@
+{
+  "testRun": {
+    "timestamp": "2025-09-28T19:09:52.103Z",
+    "success": true
+  },
+  "steps": [
+    {
+      "name": "Navigate to frontend",
+      "status": "success",
+      "duration": 3084,
+      "timestamp": "2025-09-28T19:09:42.995Z"
+    },
+    {
+      "name": "Select Space theme",
+      "status": "success",
+      "duration": 1352,
+      "timestamp": "2025-09-28T19:09:44.348Z"
+    },
+    {
+      "name": "Select 6-8 years age",
+      "status": "success",
+      "duration": 1113,
+      "timestamp": "2025-09-28T19:09:45.461Z"
+    },
+    {
+      "name": "Verify generate button state",
+      "status": "success",
+      "duration": 15,
+      "timestamp": "2025-09-28T19:09:45.476Z"
+    },
+    {
+      "name": "Click Create My Story",
+      "status": "success",
+      "duration": 1251,
+      "timestamp": "2025-09-28T19:09:46.727Z"
+    },
+    {
+      "name": "Wait for story API call",
+      "status": "success",
+      "duration": 2004,
+      "timestamp": "2025-09-28T19:09:48.731Z"
+    },
+    {
+      "name": "Wait for story to appear",
+      "status": "success",
+      "duration": 840,
+      "timestamp": "2025-09-28T19:09:49.571Z"
+    },
+    {
+      "name": "Final analysis",
+      "status": "success",
+      "duration": 2532,
+      "timestamp": "2025-09-28T19:09:52.103Z"
+    }
+  ],
+  "consoleLogs": [
+    {
+      "timestamp": "2025-09-28T19:09:40.436Z",
+      "type": "warning",
+      "text": "cdn.tailwindcss.com should not be used in production. To use Tailwind CSS in production, install it as a PostCSS plugin or use the Tailwind CLI: https://tailwindcss.com/docs/installation",
+      "location": {
+        "url": "https://cdn.tailwindcss.com/",
+        "lineNumber": 63,
+        "columnNumber": 1710
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.773Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:40.763Z] 🔄 Loading backend configuration... ",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.809Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:40.777Z] 📄 Backend config response status: 200",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.809Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:40.781Z] 📋 Backend config loaded: {port: 5000, host: 0.0.0.0, base_url: http://0.0.0.0:5000, api_url: http://0.0.0.0:5000/api, health_url: http://0.0.0.0:5000/api/health}",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.810Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:40.781Z] 🔗 Backend API URL configured: http://localhost:5000/api",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.810Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:40.781Z] 🌐 Frontend host: localhost",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.810Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:40.781Z] 🖥️ Backend host from config: 0.0.0.0",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.811Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:40.781Z] 🎯 Target host (resolved): localhost",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.811Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:40.781Z] 🔌 Backend port: 5000",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.811Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:40.782Z] 🔍 Testing backend connectivity... ",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.813Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:40.782Z] 📊 Health check URL: http://localhost:5000/api/health",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.925Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:40.891Z] ✅ Backend health check passed: {checks: Object, status: healthy, timestamp: 1759086580.809654}",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.926Z",
+      "type": "log",
+      "text": "✅ StorySpark initialized successfully",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 78,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:43.108Z",
+      "type": "log",
+      "text": "🎭 Theme selected: space",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 246,
+        "columnNumber": 12
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:44.467Z",
+      "type": "log",
+      "text": "👶 Age selected: 7",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 267,
+        "columnNumber": 12
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:45.526Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:45.525Z] 🎬 Story generation initiated {isGenerating: false, selectedTheme: space, selectedAge: 7}",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:45.529Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:45.526Z] 🔄 Updated isGenerating state to true ",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:45.534Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:45.528Z] 🔄 Loading state displayed with progress tracking ",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:45.535Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:45.529Z] 🔄 Messages hidden ",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:45.535Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:45.529Z] 🚀 Generating story with request: {topic: space, age: 7}",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:45.535Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:45.529Z] 📡 API endpoint will be: http://localhost:5000/api/stories",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:45.535Z",
+      "type": "log",
+      "text": "[2025-09-28T19:09:45.529Z] 📡 API request attempt 1/3 {url: http://localhost:5000/api/stories, request: Object}",
+      "location": {
+        "url": "http://localhost:3000/main.js",
+        "lineNumber": 49,
+        "columnNumber": 16
+      }
+    }
+  ],
+  "networkRequests": [
+    {
+      "timestamp": "2025-09-28T19:09:39.932Z",
+      "method": "GET",
+      "url": "http://localhost:3000/",
+      "headers": {
+        "accept-language": "en-US",
+        "upgrade-insecure-requests": "1",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": "\"Windows\""
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:39.954Z",
+      "method": "GET",
+      "url": "https://fonts.googleapis.com/css2?family=Fredoka+One:wght@400&family=Open+Sans:wght@300;400;600;700&family=Comic+Neue:wght@300;400;700&display=swap",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://localhost:3000/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "accept-language": "en-US",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:39.954Z",
+      "method": "GET",
+      "url": "https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://localhost:3000/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "accept-language": "en-US",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:39.955Z",
+      "method": "GET",
+      "url": "https://cdn.jsdelivr.net/npm/@splidejs/splide@4.1.4/dist/js/splide.min.js",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://localhost:3000/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "accept-language": "en-US",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:39.955Z",
+      "method": "GET",
+      "url": "https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://localhost:3000/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "accept-language": "en-US",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:39.968Z",
+      "method": "GET",
+      "url": "https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://localhost:3000/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "accept-language": "en-US",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:39.969Z",
+      "method": "GET",
+      "url": "https://cdn.tailwindcss.com/",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://localhost:3000/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "accept-language": "en-US",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:39.971Z",
+      "method": "GET",
+      "url": "http://localhost:3000/main.js",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://localhost:3000/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "accept-language": "en-US",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:39.990Z",
+      "method": "GET",
+      "url": "https://cdn.tailwindcss.com/3.4.17",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "accept-language": "en-US",
+        "referer": "http://localhost:3000/"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.759Z",
+      "method": "GET",
+      "url": "https://fonts.gstatic.com/s/opensans/v44/memvYaGs126MiZpBA-UvWbX2vVnXBbObj2OVTUGmu1aB.woff2",
+      "headers": {
+        "origin": "http://localhost:3000",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://fonts.googleapis.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "accept-language": "en-US",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.768Z",
+      "method": "GET",
+      "url": "https://fonts.gstatic.com/s/fredokaone/v15/k3kUo8kEI-tA1RRcTZGmTlHGCac.woff2",
+      "headers": {
+        "origin": "http://localhost:3000",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://fonts.googleapis.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "accept-language": "en-US",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.771Z",
+      "method": "GET",
+      "url": "https://fonts.gstatic.com/s/opensans/v44/memvYaGs126MiZpBA-UvWbX2vVnXBbObj2OVTS-muw.woff2",
+      "headers": {
+        "origin": "http://localhost:3000",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://fonts.googleapis.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "accept-language": "en-US",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.788Z",
+      "method": "GET",
+      "url": "http://localhost:3000/backend_port.json",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "cache-control": "no-cache",
+        "referer": "http://localhost:3000/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "accept-language": "en-US",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.813Z",
+      "method": "GET",
+      "url": "http://localhost:5000/api/health",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://localhost:3000/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "accept-language": "en-US",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.858Z",
+      "method": "GET",
+      "url": "https://fonts.gstatic.com/s/opensans/v44/memvYaGs126MiZpBA-UvWbX2vVnXBbObj2OVTS2mu1aB.woff2",
+      "headers": {
+        "origin": "http://localhost:3000",
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://fonts.googleapis.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "accept-language": "en-US",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "postData": null
+    },
+    {
+      "timestamp": "2025-09-28T19:09:45.546Z",
+      "method": "POST",
+      "url": "http://localhost:5000/api/stories",
+      "headers": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "http://localhost:3000/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.7339.186 Safari/537.36",
+        "sec-ch-ua": "\"Chromium\";v=\"140\", \"Not=A?Brand\";v=\"24\", \"HeadlessChrome\";v=\"140\"",
+        "content-type": "application/json",
+        "sec-ch-ua-mobile": "?0",
+        "accept-language": "en-US"
+      },
+      "postData": "{\"topic\":\"space\",\"age\":7}"
+    }
+  ],
+  "networkResponses": [
+    {
+      "timestamp": "2025-09-28T19:09:39.939Z",
+      "status": 200,
+      "statusText": "OK",
+      "url": "http://localhost:3000/",
+      "headers": {
+        "content-length": "22245",
+        "content-type": "text/html",
+        "date": "Sun, 28 Sep 2025 19:09:39 GMT",
+        "last-modified": "Sun, 28 Sep 2025 19:07:33 GMT",
+        "server": "SimpleHTTP/0.6 Python/3.13.3"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:39.976Z",
+      "status": 200,
+      "statusText": "OK",
+      "url": "http://localhost:3000/main.js",
+      "headers": {
+        "content-length": "44977",
+        "date": "Sun, 28 Sep 2025 19:09:39 GMT",
+        "content-type": "text/javascript",
+        "last-modified": "Sun, 28 Sep 2025 19:09:11 GMT",
+        "server": "SimpleHTTP/0.6 Python/3.13.3"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:39.990Z",
+      "status": 302,
+      "statusText": "",
+      "url": "https://cdn.tailwindcss.com/",
+      "headers": {
+        "strict-transport-security": "max-age=63072000",
+        "cache-control": "max-age=14400",
+        "location": "/3.4.17",
+        "x-vercel-cache": "MISS",
+        "cf-cache-status": "HIT",
+        "age": "148",
+        "cf-ray": "98658954ebc50b0c-FRA",
+        "date": "Sun, 28 Sep 2025 19:09:39 GMT",
+        "vary": "accept-encoding",
+        "server": "cloudflare",
+        "x-vercel-id": "fra1::iad1::px49c-1759086431037-b54ff3427ab0"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:39.997Z",
+      "status": 200,
+      "statusText": "",
+      "url": "https://cdn.jsdelivr.net/npm/@splidejs/splide@4.1.4/dist/js/splide.min.js",
+      "headers": {
+        "access-control-expose-headers": "*",
+        "content-encoding": "br",
+        "cf-cache-status": "HIT",
+        "etag": "W/\"746b-2972YX1vt/FBmWw6HVrvIC6t+Gc\"",
+        "age": "782237",
+        "report-to": "{\"endpoints\":[{\"url\":\"https:\\/\\/a.nel.cloudflare.com\\/report\\/v4?s=bDWQLsSFCu7W3zGZBbOpARAHgbkJrQUI420KgEQdWHYjmml3KVUSMsfFSIp0OH4ZRY4eAVV4PljNIFffv2Y1QBVzXf9mRDanUiAiKw%2FA7oeZyQB%2ByjszW9fSzLEdtkLewZ8%3D\"}],\"group\":\"cf-nel\",\"max_age\":604800}",
+        "x-content-type-options": "nosniff",
+        "x-jsd-version-type": "version",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "HIT, HIT",
+        "date": "Sun, 28 Sep 2025 19:09:39 GMT",
+        "content-type": "application/javascript; charset=utf-8",
+        "x-served-by": "cache-fra-eddf8230088-FRA, cache-rtm-ehrd2290050-RTM",
+        "vary": "Accept-Encoding",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "cache-control": "public, max-age=31536000, s-maxage=31536000, immutable",
+        "timing-allow-origin": "*",
+        "nel": "{\"success_fraction\":0.01,\"report_to\":\"cf-nel\",\"max_age\":604800}",
+        "cross-origin-resource-policy": "cross-origin",
+        "cf-ray": "98658954eb18e7b9-FRA",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "13512",
+        "server": "cloudflare",
+        "x-jsd-version": "4.1.4"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.014Z",
+      "status": 200,
+      "statusText": "",
+      "url": "https://fonts.googleapis.com/css2?family=Fredoka+One:wght@400&family=Open+Sans:wght@300;400;600;700&family=Comic+Neue:wght@300;400;700&display=swap",
+      "headers": {
+        "content-encoding": "gzip",
+        "x-content-type-options": "nosniff",
+        "expires": "Sun, 28 Sep 2025 19:09:39 GMT",
+        "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+        "date": "Sun, 28 Sep 2025 19:09:39 GMT",
+        "content-type": "text/css; charset=utf-8",
+        "vary": "Sec-Fetch-Dest, Sec-Fetch-Mode, Sec-Fetch-Site",
+        "last-modified": "Sun, 28 Sep 2025 19:09:39 GMT",
+        "x-frame-options": "SAMEORIGIN",
+        "strict-transport-security": "max-age=31536000",
+        "link": "<https://fonts.gstatic.com>; rel=preconnect; crossorigin",
+        "cache-control": "private, max-age=86400, stale-while-revalidate=604800",
+        "timing-allow-origin": "*",
+        "cross-origin-opener-policy": "same-origin-allow-popups",
+        "cross-origin-resource-policy": "cross-origin",
+        "access-control-allow-origin": "*",
+        "x-xss-protection": "0",
+        "server": "ESF"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.114Z",
+      "status": 200,
+      "statusText": "",
+      "url": "https://cdn.tailwindcss.com/3.4.17",
+      "headers": {
+        "strict-transport-security": "max-age=63072000",
+        "cache-control": "max-age=31536000",
+        "content-encoding": "br",
+        "x-vercel-cache": "MISS",
+        "cf-cache-status": "HIT",
+        "age": "2038735",
+        "cf-ray": "98658954ebdf0b0c-FRA",
+        "date": "Sun, 28 Sep 2025 19:09:39 GMT",
+        "content-type": "text/javascript",
+        "last-modified": "Sat, 09 Aug 2025 01:45:54 GMT",
+        "server": "cloudflare",
+        "x-vercel-id": "arn1::iad1::f7qtx-1754703953616-47530b9ea371",
+        "vary": "accept-encoding"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.114Z",
+      "status": 200,
+      "statusText": "",
+      "url": "https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js",
+      "headers": {
+        "cf-cdnjs-via": "cfworker/kv",
+        "content-encoding": "br",
+        "cf-cache-status": "HIT",
+        "etag": "\"64ac725d-2c861\"",
+        "age": "1696056",
+        "report-to": "{\"endpoints\":[{\"url\":\"https:\\/\\/a.nel.cloudflare.com\\/report\\/v4?s=%2BpoCA3XWwWZYm4lZZlKmokp59CwspjE8%2BrjBjBkOyTtrsof%2FYzpLbhmGXiI0MgSjgrXoBzLdT%2FfP9gC0X8nVAG%2B1pE0PbyeoMv2qG9i9AI3AQZ6U1TosNzzGFxXenSeCYYituYtB\"}],\"group\":\"cf-nel\",\"max_age\":604800}",
+        "x-content-type-options": "nosniff",
+        "expires": "Fri, 18 Sep 2026 19:09:40 GMT",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "date": "Sun, 28 Sep 2025 19:09:40 GMT",
+        "content-type": "application/javascript; charset=utf-8",
+        "last-modified": "Mon, 10 Jul 2023 21:04:29 GMT",
+        "vary": "Accept-Encoding",
+        "strict-transport-security": "max-age=15780000",
+        "cache-control": "public, max-age=30672000",
+        "timing-allow-origin": "*",
+        "nel": "{\"success_fraction\":0.01,\"report_to\":\"cf-nel\",\"max_age\":604800}",
+        "cross-origin-resource-policy": "cross-origin",
+        "cf-ray": "98658954eb76bb65-FRA",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "182369",
+        "server": "cloudflare"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.114Z",
+      "status": 200,
+      "statusText": "",
+      "url": "https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js",
+      "headers": {
+        "cf-cdnjs-via": "cfworker/kv",
+        "content-encoding": "br",
+        "cf-cache-status": "HIT",
+        "etag": "\"5f8484a6-454d\"",
+        "age": "1022251",
+        "report-to": "{\"endpoints\":[{\"url\":\"https:\\/\\/a.nel.cloudflare.com\\/report\\/v4?s=eux507eBBvrVWeO5UyKiFDARi6SkqPJFxTArhn9V9dg5%2FqyMsVXqT52DlYxxsZd9Sq2MBb4LD8nVYQGeK8L7b%2BC%2F0e5wDDHa1EXVwhhIPBrP%2FeMSkBHxWSEhdByiAg750KyiH6HY\"}],\"group\":\"cf-nel\",\"max_age\":604800}",
+        "x-content-type-options": "nosniff",
+        "expires": "Fri, 18 Sep 2026 19:09:40 GMT",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "date": "Sun, 28 Sep 2025 19:09:40 GMT",
+        "content-type": "application/javascript; charset=utf-8",
+        "last-modified": "Mon, 12 Oct 2020 16:30:30 GMT",
+        "vary": "Accept-Encoding",
+        "strict-transport-security": "max-age=15780000",
+        "cache-control": "public, max-age=30672000",
+        "timing-allow-origin": "*",
+        "nel": "{\"success_fraction\":0.01,\"report_to\":\"cf-nel\",\"max_age\":604800}",
+        "cross-origin-resource-policy": "cross-origin",
+        "cf-ray": "98658954eb73bb65-FRA",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "6506",
+        "server": "cloudflare"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.264Z",
+      "status": 200,
+      "statusText": "",
+      "url": "https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js",
+      "headers": {
+        "access-control-expose-headers": "*",
+        "content-encoding": "br",
+        "cf-cache-status": "HIT",
+        "etag": "W/\"fa2e4-lotNjFU+AjpQY953uhsjjKoAq5E\"",
+        "age": "1215082",
+        "report-to": "{\"endpoints\":[{\"url\":\"https:\\/\\/a.nel.cloudflare.com\\/report\\/v4?s=uD7MBDMB31%2FNUdPmlsEbRR5UB2xEr4LaxpgBC191DZNRj1DafAzHWrad9H2VGNgpXRNpoOOk2hcUzbBZWXrJ%2BH7XOvIoE2%2FM106qmCZpQxyVRxpfTEzCSWMqlXD3jPJJ20E%3D\"}],\"group\":\"cf-nel\",\"max_age\":604800}",
+        "x-content-type-options": "nosniff",
+        "x-jsd-version-type": "version",
+        "alt-svc": "h3=\":443\"; ma=86400",
+        "x-cache": "HIT, MISS",
+        "date": "Sun, 28 Sep 2025 19:09:39 GMT",
+        "content-type": "application/javascript; charset=utf-8",
+        "x-served-by": "cache-fra-etou8220138-FRA, cache-bma-essb1270030-BMA",
+        "vary": "Accept-Encoding",
+        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+        "cache-control": "public, max-age=31536000, s-maxage=31536000, immutable",
+        "timing-allow-origin": "*",
+        "nel": "{\"success_fraction\":0.01,\"report_to\":\"cf-nel\",\"max_age\":604800}",
+        "cross-origin-resource-policy": "cross-origin",
+        "cf-ray": "98658954eb1be7b9-FRA",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "331448",
+        "server": "cloudflare",
+        "x-jsd-version": "5.4.3"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.808Z",
+      "status": 200,
+      "statusText": "OK",
+      "url": "http://localhost:3000/backend_port.json",
+      "headers": {
+        "content-length": "217",
+        "date": "Sun, 28 Sep 2025 19:09:40 GMT",
+        "content-type": "application/json",
+        "last-modified": "Sun, 28 Sep 2025 19:09:30 GMT",
+        "server": "SimpleHTTP/0.6 Python/3.13.3"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.819Z",
+      "status": 200,
+      "statusText": "",
+      "url": "https://fonts.gstatic.com/s/fredokaone/v15/k3kUo8kEI-tA1RRcTZGmTlHGCac.woff2",
+      "headers": {
+        "age": "471418",
+        "report-to": "{\"group\":\"apps-themes\",\"max_age\":2592000,\"endpoints\":[{\"url\":\"https://csp.withgoogle.com/csp/report-to/apps-themes\"}]}",
+        "x-content-type-options": "nosniff",
+        "expires": "Wed, 23 Sep 2026 08:12:42 GMT",
+        "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+        "date": "Tue, 23 Sep 2025 08:12:42 GMT",
+        "last-modified": "Tue, 16 Sep 2025 03:39:40 GMT",
+        "content-type": "font/woff2",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "cross-origin-opener-policy": "same-origin; report-to=\"apps-themes\"",
+        "cross-origin-resource-policy": "cross-origin",
+        "content-security-policy-report-only": "require-trusted-types-for 'script'; report-uri https://csp.withgoogle.com/csp/apps-themes",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "15596",
+        "x-xss-protection": "0",
+        "server": "sffe"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.824Z",
+      "status": 200,
+      "statusText": "",
+      "url": "https://fonts.gstatic.com/s/opensans/v44/memvYaGs126MiZpBA-UvWbX2vVnXBbObj2OVTUGmu1aB.woff2",
+      "headers": {
+        "age": "472279",
+        "report-to": "{\"group\":\"apps-themes\",\"max_age\":2592000,\"endpoints\":[{\"url\":\"https://csp.withgoogle.com/csp/report-to/apps-themes\"}]}",
+        "x-content-type-options": "nosniff",
+        "expires": "Wed, 23 Sep 2026 07:58:21 GMT",
+        "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+        "date": "Tue, 23 Sep 2025 07:58:21 GMT",
+        "last-modified": "Mon, 15 Sep 2025 16:30:32 GMT",
+        "content-type": "font/woff2",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "cross-origin-opener-policy": "same-origin; report-to=\"apps-themes\"",
+        "cross-origin-resource-policy": "cross-origin",
+        "content-security-policy-report-only": "require-trusted-types-for 'script'; report-uri https://csp.withgoogle.com/csp/apps-themes",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "26596",
+        "x-xss-protection": "0",
+        "server": "sffe"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.825Z",
+      "status": 200,
+      "statusText": "",
+      "url": "https://fonts.gstatic.com/s/opensans/v44/memvYaGs126MiZpBA-UvWbX2vVnXBbObj2OVTS-muw.woff2",
+      "headers": {
+        "age": "471577",
+        "report-to": "{\"group\":\"apps-themes\",\"max_age\":2592000,\"endpoints\":[{\"url\":\"https://csp.withgoogle.com/csp/report-to/apps-themes\"}]}",
+        "x-content-type-options": "nosniff",
+        "expires": "Wed, 23 Sep 2026 08:10:03 GMT",
+        "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+        "date": "Tue, 23 Sep 2025 08:10:03 GMT",
+        "last-modified": "Mon, 15 Sep 2025 16:30:41 GMT",
+        "content-type": "font/woff2",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "cross-origin-opener-policy": "same-origin; report-to=\"apps-themes\"",
+        "cross-origin-resource-policy": "cross-origin",
+        "content-security-policy-report-only": "require-trusted-types-for 'script'; report-uri https://csp.withgoogle.com/csp/apps-themes",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "48320",
+        "x-xss-protection": "0",
+        "server": "sffe"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.861Z",
+      "status": 200,
+      "statusText": "OK",
+      "url": "http://localhost:5000/api/health",
+      "headers": {
+        "access-control-allow-origin": "http://localhost:3000",
+        "content-length": "231",
+        "date": "Sun, 28 Sep 2025 19:09:40 GMT",
+        "content-type": "application/json",
+        "vary": "Origin",
+        "server": "Werkzeug/3.1.3 Python/3.12.11",
+        "connection": "close"
+      }
+    },
+    {
+      "timestamp": "2025-09-28T19:09:40.925Z",
+      "status": 200,
+      "statusText": "",
+      "url": "https://fonts.gstatic.com/s/opensans/v44/memvYaGs126MiZpBA-UvWbX2vVnXBbObj2OVTS2mu1aB.woff2",
+      "headers": {
+        "age": "436165",
+        "report-to": "{\"group\":\"apps-themes\",\"max_age\":2592000,\"endpoints\":[{\"url\":\"https://csp.withgoogle.com/csp/report-to/apps-themes\"}]}",
+        "x-content-type-options": "nosniff",
+        "expires": "Wed, 23 Sep 2026 18:00:15 GMT",
+        "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+        "date": "Tue, 23 Sep 2025 18:00:15 GMT",
+        "last-modified": "Mon, 15 Sep 2025 16:30:48 GMT",
+        "content-type": "font/woff2",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "cross-origin-opener-policy": "same-origin; report-to=\"apps-themes\"",
+        "cross-origin-resource-policy": "cross-origin",
+        "content-security-policy-report-only": "require-trusted-types-for 'script'; report-uri https://csp.withgoogle.com/csp/apps-themes",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "16920",
+        "x-xss-protection": "0",
+        "server": "sffe"
+      }
+    }
+  ],
+  "errors": [],
+  "domStates": [
+    {
+      "step": "initial_load",
+      "timestamp": "2025-09-28T19:09:42.811Z",
+      "url": "http://localhost:3000/",
+      "title": "StorySpark - English Learning Adventures for Kids",
+      "previewContent": "\n                        <div class=\"text-center\">\n                            <div class=\"w-32 h-32 mx-auto mb-6 bg-gradient-to-br from-coral to-peach rounded-full flex items-center justify-center\">\n                                <span class=\"text-6xl\">📖</span>\n                            </div>\n                            <h3 class=\"text-2xl font-bold text-charcoal mb-4\" style=\"font-family: 'Fredoka One', cursive;\">Your Story Preview</h3>\n                            <p class=\"text-gray-600 mb-6\">Select a theme and age group to see your story preview here!</p>\n                            <div class=\"space-y-3 text-sm text-gray-500\">\n                                <div class=\"flex items-center justify-center space-x-2\">\n                                    <span>🎯</span>\n                                    <span>Age-appropriate vocabulary</span>\n                                </div>\n                                <div class=\"flex items-center justify-center space-x-2\">\n                                    <span>🎨</span>\n                                    <span>Beautiful illustrations</span>\n                                </div>\n                                <div class=\"flex items-center justify-center space-x-2\">\n                                    <span>🔊</span>\n                                    <span>Audio narration</span>\n                                </div>\n                                <div class=\"flex items-center justify-center space-x-2\">\n                                    <span>📚</span>\n                                    <span>Learning objectives</span>\n                                </div>\n                            </div>\n                        </div>\n                    ",
+      "previewVisible": true,
+      "generateBtnState": "",
+      "loadingVisible": false,
+      "errorVisible": false,
+      "successVisible": false
+    },
+    {
+      "step": "space_selected",
+      "timestamp": "2025-09-28T19:09:44.144Z",
+      "url": "http://localhost:3000/",
+      "title": "StorySpark - English Learning Adventures for Kids",
+      "previewContent": "\n                        <div class=\"text-center\">\n                            <div class=\"w-32 h-32 mx-auto mb-6 bg-gradient-to-br from-coral to-peach rounded-full flex items-center justify-center\">\n                                <span class=\"text-6xl\">📖</span>\n                            </div>\n                            <h3 class=\"text-2xl font-bold text-charcoal mb-4\" style=\"font-family: 'Fredoka One', cursive;\">Your Story Preview</h3>\n                            <p class=\"text-gray-600 mb-6\">Select a theme and age group to see your story preview here!</p>\n                            <div class=\"space-y-3 text-sm text-gray-500\">\n                                <div class=\"flex items-center justify-center space-x-2\">\n                                    <span>🎯</span>\n                                    <span>Age-appropriate vocabulary</span>\n                                </div>\n                                <div class=\"flex items-center justify-center space-x-2\">\n                                    <span>🎨</span>\n                                    <span>Beautiful illustrations</span>\n                                </div>\n                                <div class=\"flex items-center justify-center space-x-2\">\n                                    <span>🔊</span>\n                                    <span>Audio narration</span>\n                                </div>\n                                <div class=\"flex items-center justify-center space-x-2\">\n                                    <span>📚</span>\n                                    <span>Learning objectives</span>\n                                </div>\n                            </div>\n                        </div>\n                    ",
+      "previewVisible": true,
+      "generateBtnState": "",
+      "loadingVisible": false,
+      "errorVisible": false,
+      "successVisible": false
+    },
+    {
+      "step": "age_selected",
+      "timestamp": "2025-09-28T19:09:45.355Z",
+      "url": "http://localhost:3000/",
+      "title": "StorySpark - English Learning Adventures for Kids",
+      "previewContent": "\n        <div class=\"text-center\">\n            <div class=\"w-32 h-32 mx-auto mb-6 bg-gradient-to-br from-coral to-peach rounded-full flex items-center justify-center\">\n                <span class=\"text-6xl\">🚀</span>\n            </div>\n            <h3 class=\"story-title text-2xl font-bold mb-4\">Your Space Adventure</h3>\n            <p class=\"text-gray-600 mb-6\">Perfect for age 7! Click \"Create My Story\" to begin your magical adventure.</p>\n            <div class=\"space-y-3 text-sm text-gray-600\">\n                <div class=\"flex items-center justify-center space-x-2\">\n                    <span>🎯</span>\n                    <span>Age 7 vocabulary</span>\n                </div>\n                <div class=\"flex items-center justify-center space-x-2\">\n                    <span>📏</span>\n                    <span>Medium story length</span>\n                </div>\n                <div class=\"flex items-center justify-center space-x-2\">\n                    <span>🎨</span>\n                    <span>Beautiful illustrations</span>\n                </div>\n                <div class=\"flex items-center justify-center space-x-2\">\n                    <span>📚</span>\n                    <span>Learning vocabulary</span>\n                </div>\n            </div>\n        </div>\n    ",
+      "previewVisible": true,
+      "generateBtnState": null,
+      "loadingVisible": false,
+      "errorVisible": false,
+      "successVisible": false
+    },
+    {
+      "step": "generate_clicked",
+      "timestamp": "2025-09-28T19:09:46.553Z",
+      "url": "http://localhost:3000/",
+      "title": "StorySpark - English Learning Adventures for Kids",
+      "previewContent": "\n        <div class=\"text-center\">\n            <div class=\"w-32 h-32 mx-auto mb-6 bg-gradient-to-br from-coral to-peach rounded-full flex items-center justify-center\">\n                <span class=\"text-6xl\">🚀</span>\n            </div>\n            <h3 class=\"story-title text-2xl font-bold mb-4\">Your Space Adventure</h3>\n            <p class=\"text-gray-600 mb-6\">Perfect for age 7! Click \"Create My Story\" to begin your magical adventure.</p>\n            <div class=\"space-y-3 text-sm text-gray-600\">\n                <div class=\"flex items-center justify-center space-x-2\">\n                    <span>🎯</span>\n                    <span>Age 7 vocabulary</span>\n                </div>\n                <div class=\"flex items-center justify-center space-x-2\">\n                    <span>📏</span>\n                    <span>Medium story length</span>\n                </div>\n                <div class=\"flex items-center justify-center space-x-2\">\n                    <span>🎨</span>\n                    <span>Beautiful illustrations</span>\n                </div>\n                <div class=\"flex items-center justify-center space-x-2\">\n                    <span>📚</span>\n                    <span>Learning vocabulary</span>\n                </div>\n            </div>\n        </div>\n    ",
+      "previewVisible": true,
+      "generateBtnState": "",
+      "loadingVisible": true,
+      "errorVisible": false,
+      "successVisible": false
+    },
+    {
+      "step": "final_state",
+      "timestamp": "2025-09-28T19:09:49.572Z",
+      "url": "http://localhost:3000/",
+      "title": "StorySpark - English Learning Adventures for Kids",
+      "previewContent": "\n        <div class=\"text-center\">\n            <div class=\"w-32 h-32 mx-auto mb-6 bg-gradient-to-br from-coral to-peach rounded-full flex items-center justify-center\">\n                <span class=\"text-6xl\">🚀</span>\n            </div>\n            <h3 class=\"story-title text-2xl font-bold mb-4\">Your Space Adventure</h3>\n            <p class=\"text-gray-600 mb-6\">Perfect for age 7! Click \"Create My Story\" to begin your magical adventure.</p>\n            <div class=\"space-y-3 text-sm text-gray-600\">\n                <div class=\"flex items-center justify-center space-x-2\">\n                    <span>🎯</span>\n                    <span>Age 7 vocabulary</span>\n                </div>\n                <div class=\"flex items-center justify-center space-x-2\">\n                    <span>📏</span>\n                    <span>Medium story length</span>\n                </div>\n                <div class=\"flex items-center justify-center space-x-2\">\n                    <span>🎨</span>\n                    <span>Beautiful illustrations</span>\n                </div>\n                <div class=\"flex items-center justify-center space-x-2\">\n                    <span>📚</span>\n                    <span>Learning vocabulary</span>\n                </div>\n            </div>\n        </div>\n    ",
+      "previewVisible": true,
+      "generateBtnState": "",
+      "loadingVisible": true,
+      "errorVisible": false,
+      "successVisible": false
+    }
+  ],
+  "apiCalls": [],
+  "screenshots": [
+    {
+      "name": "01_initial_load",
+      "filepath": "/home/fiod/english-stories/playwright/debug_1759086581410_01_initial_load.png"
+    },
+    {
+      "name": "02_space_selected",
+      "filepath": "/home/fiod/english-stories/playwright/debug_1759086583197_02_space_selected.png"
+    },
+    {
+      "name": "03_age_selected",
+      "filepath": "/home/fiod/english-stories/playwright/debug_1759086584550_03_age_selected.png"
+    },
+    {
+      "name": "04_generate_clicked",
+      "filepath": "/home/fiod/english-stories/playwright/debug_1759086585556_04_generate_clicked.png"
+    },
+    {
+      "name": "06_story_appeared",
+      "filepath": "/home/fiod/english-stories/playwright/debug_1759086588829_06_story_appeared.png"
+    },
+    {
+      "name": "07_final_state",
+      "filepath": "/home/fiod/english-stories/playwright/debug_1759086589740_07_final_state.png"
+    },
+    {
+      "name": "08_debug_panel",
+      "filepath": "/home/fiod/english-stories/playwright/debug_1759086591014_08_debug_panel.png"
+    }
+  ],
+  "diagnosis": "✅ API request was made to /stories endpoint\n❌ CRITICAL: No response received from /stories endpoint\n   - Backend may not be responding\n   - Check backend logs for errors"
+}

@@ -43,7 +43,7 @@ database:
 # OpenAI service configuration
 openai:
   api_key: "${OPENAI_API_KEY}"  # Environment variable
-  model: "gpt-3.5-turbo"
+  model: "gpt-4o-mini"
   temperature: 0.7
   max_tokens_multiplier: 1.2  # Multiply base tokens by this factor
 
@@ -51,7 +51,7 @@ openai:
   max_retries: 3
   retry_delay_base: 1.0  # Base delay in seconds
   retry_delay_multiplier: 2.0  # Exponential backoff multiplier
-  timeout: 30
+  timeout: 60
 
   # Rate limiting
   requests_per_minute: 50
@@ -106,6 +106,32 @@ translation:
   # Translation parameters
   context_aware: true
   include_pronunciation: false
+
+# Illustration service configuration
+illustration:
+  enabled: true
+  provider: "openai"
+
+  # Image generation settings
+  default_size: "1024x1024"
+  quality: "standard"  # "standard" or "hd"
+  style: "vivid"       # "natural" or "vivid" (more cartoon-like)
+
+  # Safety and filtering
+  safety_enabled: true
+  kid_friendly_only: true
+
+  # Caching settings
+  cache_enabled: true
+  cache_duration: 604800  # 7 days in seconds
+
+  # Rate limiting
+  rate_limit_enabled: true
+  max_requests_per_minute: 5
+
+  # Cost optimization
+  auto_generate: true  # Generate illustrations automatically for new stories
+  fallback_to_placeholder: true
 
 # User interface configuration
 ui:

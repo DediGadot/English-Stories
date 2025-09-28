@@ -17,6 +17,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -29,6 +30,7 @@ class ProcessManager:
     def __init__(self):
         self.processes: List[subprocess.Popen] = []
         self.log_files: List[str] = []
+        self.output_threads: List[threading.Thread] = []
         atexit.register(self.cleanup)
         signal.signal(signal.SIGINT, self._signal_handler)
         signal.signal(signal.SIGTERM, self._signal_handler)
@@ -39,10 +41,17 @@ class ProcessManager:
         self.cleanup()
         sys.exit(0)
 
-    def add_process(self, proc: subprocess.Popen, log_file: str):
+    def add_process(
+        self,
+        proc: subprocess.Popen,
+        log_file: str,
+        output_thread: Optional[threading.Thread] = None,
+    ):
         """Track a process and its log file"""
         self.processes.append(proc)
         self.log_files.append(log_file)
+        if output_thread:
+            self.output_threads.append(output_thread)
 
     def cleanup(self):
         """Kill all processes cleanly - no zombies allowed"""
@@ -56,9 +65,118 @@ class ProcessManager:
                 except Exception:
                     pass  # Process probably already dead
 
+        for thread in self.output_threads:
+            if thread.is_alive():
+                thread.join(timeout=2)
+
         print("All processes terminated.")
         if self.log_files:
             print(f"Logs available in: {', '.join(self.log_files)}")
+
+
+def _stream_process_output(proc: subprocess.Popen, log_path: Path, prefix: str) -> None:
+    """Relay subprocess output to terminal while teeing into a log file."""
+    try:
+        # Ensure log file exists before streaming
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(log_path, "a", buffering=1, encoding="utf-8") as log_file:
+            if not log_file.tell():
+                # Touch file to make it obvious in filesystem watchers
+                log_file.flush()
+
+            stream = proc.stdout
+            if stream is None:
+                return
+
+            for raw_line in stream:
+                if raw_line is None:
+                    continue
+                # raw_line already includes newline when text=True
+                log_file.write(raw_line)
+                log_file.flush()
+                line = raw_line.rstrip("\n")
+                timestamp = datetime.now().strftime("%H:%M:%S")
+                print(f"[{prefix} {timestamp}] {line}")
+    except Exception as stream_error:
+        print(
+            f"[runner] Failed to stream output for {prefix}: {stream_error}",
+            file=sys.stderr,
+        )
+
+
+def launch_streamed_process(
+    cmd: List[str],
+    *,
+    cwd: Path,
+    env: Optional[dict],
+    log_path: Path,
+    prefix: str,
+    logger: logging.Logger,
+    preexec_fn=None,
+    truncate_log: bool = True,
+) -> Tuple[subprocess.Popen, threading.Thread]:
+    """Launch a subprocess and mirror its output to stdout and a log file."""
+
+    logger.debug(f"Launching {prefix} with command: {' '.join(cmd)}")
+    logger.debug(f"Working directory: {cwd}")
+    logger.debug(f"Logging streamed output to: {log_path}")
+
+    # Truncate existing log to keep runs clean while preserving directory structure
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    if truncate_log:
+        try:
+            log_path.write_text("")
+        except Exception:
+            # If truncation fails (e.g., permissions), continue without raising
+            pass
+    else:
+        log_path.touch(exist_ok=True)
+
+    proc = subprocess.Popen(
+        cmd,
+        cwd=cwd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+        encoding="utf-8",
+        errors="replace",
+        preexec_fn=preexec_fn,
+    )
+
+    thread = threading.Thread(
+        target=_stream_process_output,
+        args=(proc, log_path, prefix),
+        daemon=True,
+    )
+    thread.start()
+    return proc, thread
+
+
+def _shutdown_process(
+    proc: Optional[subprocess.Popen],
+    output_thread: Optional[threading.Thread],
+    logger: Optional[logging.Logger] = None,
+) -> None:
+    """Terminate a subprocess and join its streaming thread."""
+    if proc is not None and proc.poll() is None:
+        try:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                if logger:
+                    logger.warning("Process did not terminate gracefully; killing")
+                proc.kill()
+        except Exception as termination_error:
+            if logger:
+                logger.debug(
+                    "Exception while terminating process:",
+                    exc_info=termination_error,
+                )
+    if output_thread and output_thread.is_alive():
+        output_thread.join(timeout=2)
 
 
 def setup_logging(log_dir: Path) -> logging.Logger:
@@ -288,17 +406,18 @@ def start_backend(port: int, force_kill: bool, logger: logging.Logger,
     ]
     logger.info(f"Backend command: {' '.join(cmd)}")
 
+    proc: Optional[subprocess.Popen] = None
+    output_thread: Optional[threading.Thread] = None
     try:
-        with open(backend_log, 'w') as log_file:
-            logger.debug(f"Opening backend log file for writing: {backend_log}")
-            proc = subprocess.Popen(
-                cmd,
-                cwd=project_root,
-                env=env,
-                stdout=log_file,
-                stderr=subprocess.STDOUT,
-                preexec_fn=os.setsid  # Create new process group
-            )
+        proc, output_thread = launch_streamed_process(
+            cmd,
+            cwd=project_root,
+            env=env,
+            log_path=backend_log,
+            prefix="backend",
+            logger=logger,
+            preexec_fn=os.setsid,
+        )
 
         logger.info(f"Backend process started with PID: {proc.pid}")
         logger.debug(f"Process object: {proc}")
@@ -319,6 +438,7 @@ def start_backend(port: int, force_kill: bool, logger: logging.Logger,
                     logger.error(f"Backend log content:\n{log_content}")
             except Exception as log_read_error:
                 logger.error(f"Could not read backend log: {log_read_error}")
+            _shutdown_process(proc, output_thread, logger)
             return False, None
 
         # Verify it's actually running
@@ -341,28 +461,29 @@ def start_backend(port: int, force_kill: bool, logger: logging.Logger,
 
             if response.status_code == 200:
                 logger.info(f"✅ Backend health check PASSED on port {port}")
-                process_manager.add_process(proc, str(backend_log))
+                process_manager.add_process(proc, str(backend_log), output_thread)
                 return True, proc
             else:
                 logger.error(f"❌ Backend health check FAILED: HTTP {response.status_code}")
                 logger.error(f"Response: {response.text}")
-                proc.terminate()
+                _shutdown_process(proc, output_thread, logger)
                 return False, None
         except ImportError:
             # requests not available, assume it's working
             logger.warning("requests module not available, skipping HTTP health check")
             logger.info(f"Backend assumed started on port {port} (health check skipped)")
-            process_manager.add_process(proc, str(backend_log))
+            process_manager.add_process(proc, str(backend_log), output_thread)
             return True, proc
         except Exception as e:
             logger.error(f"❌ Backend health check EXCEPTION: {type(e).__name__}: {e}")
             logger.debug(f"Health check exception details:", exc_info=True)
-            proc.terminate()
+            _shutdown_process(proc, output_thread, logger)
             return False, None
 
     except Exception as e:
         logger.error(f"❌ Failed to start backend process: {type(e).__name__}: {e}")
         logger.debug(f"Backend startup exception details:", exc_info=True)
+        _shutdown_process(proc, output_thread, logger)
         return False, None
 
 
@@ -415,12 +536,27 @@ def start_frontend(port: int, force_kill: bool, logger: logging.Logger,
                 )
             if result.returncode != 0:
                 logger.error(f"npm install failed, check log: {frontend_log}")
+                try:
+                    with open(frontend_log, 'r') as f:
+                        logger.error(f"npm install output:\n{f.read()}")
+                except Exception as log_read_error:
+                    logger.error(f"Unable to read npm install log: {log_read_error}")
                 return False, None
         except subprocess.TimeoutExpired:
             logger.error("npm install timed out")
+            try:
+                with open(frontend_log, 'r') as f:
+                    logger.error(f"npm install output:\n{f.read()}")
+            except Exception as log_read_error:
+                logger.error(f"Unable to read npm install log: {log_read_error}")
             return False, None
         except Exception as e:
             logger.error(f"npm install failed: {e}")
+            try:
+                with open(frontend_log, 'r') as f:
+                    logger.error(f"npm install output:\n{f.read()}")
+            except Exception as log_read_error:
+                logger.error(f"Unable to read npm install log: {log_read_error}")
             return False, None
 
     # Prepare environment
@@ -429,16 +565,19 @@ def start_frontend(port: int, force_kill: bool, logger: logging.Logger,
     env['BROWSER'] = 'none'  # Don't auto-open browser
 
     # Start frontend
+    proc: Optional[subprocess.Popen] = None
+    output_thread: Optional[threading.Thread] = None
     try:
-        with open(frontend_log, 'a') as log_file:  # Append to npm install log
-            proc = subprocess.Popen(
-                ["npm", "start"],
-                cwd=frontend_dir,
-                env=env,
-                stdout=log_file,
-                stderr=subprocess.STDOUT,
-                preexec_fn=os.setsid
-            )
+        proc, output_thread = launch_streamed_process(
+            ["npm", "start"],
+            cwd=frontend_dir,
+            env=env,
+            log_path=frontend_log,
+            prefix="frontend",
+            logger=logger,
+            preexec_fn=os.setsid,
+            truncate_log=False,
+        )
 
         # Give it time to start
         logger.info("Waiting for frontend to start...")
@@ -446,6 +585,7 @@ def start_frontend(port: int, force_kill: bool, logger: logging.Logger,
             time.sleep(1)
             if proc.poll() is not None:
                 logger.error(f"Frontend failed to start, check log: {frontend_log}")
+                _shutdown_process(proc, output_thread, logger)
                 return False, None
 
             # Check if it's responding
@@ -454,23 +594,24 @@ def start_frontend(port: int, force_kill: bool, logger: logging.Logger,
                 response = requests.get(f"http://localhost:{port}", timeout=2)
                 if response.status_code == 200:
                     logger.info(f"Frontend started successfully on port {port}")
-                    process_manager.add_process(proc, str(frontend_log))
+                    process_manager.add_process(proc, str(frontend_log), output_thread)
                     return True, proc
             except ImportError:
                 # requests not available, assume it's working after reasonable time
                 if i > 15:  # 15 seconds
                     logger.info(f"Frontend started on port {port} (health check skipped)")
-                    process_manager.add_process(proc, str(frontend_log))
+                    process_manager.add_process(proc, str(frontend_log), output_thread)
                     return True, proc
             except Exception:
                 continue  # Keep waiting
 
         logger.error("Frontend didn't respond in time")
-        proc.terminate()
+        _shutdown_process(proc, output_thread, logger)
         return False, None
 
     except Exception as e:
         logger.error(f"Failed to start frontend: {e}")
+        _shutdown_process(proc, output_thread, logger)
         return False, None
 
 
@@ -531,6 +672,8 @@ def start_alternative_frontend(port: int, force_kill: bool, logger: logging.Logg
     logger.debug(f"Frontend log file: {frontend_log}")
 
     # Start Python HTTP server
+    proc: Optional[subprocess.Popen] = None
+    output_thread: Optional[threading.Thread] = None
     try:
         cmd = [
             sys.executable,  # Use same Python interpreter
@@ -539,15 +682,15 @@ def start_alternative_frontend(port: int, force_kill: bool, logger: logging.Logg
         ]
         logger.info(f"Static frontend command: {' '.join(cmd)}")
 
-        with open(frontend_log, 'w') as log_file:
-            logger.debug(f"Opening static frontend log file for writing: {frontend_log}")
-            proc = subprocess.Popen(
-                cmd,
-                cwd=frontend_public_dir,
-                stdout=log_file,
-                stderr=subprocess.STDOUT,
-                preexec_fn=os.setsid  # Create new process group
-            )
+        proc, output_thread = launch_streamed_process(
+            cmd,
+            cwd=frontend_public_dir,
+            env=None,
+            log_path=frontend_log,
+            prefix="static",
+            logger=logger,
+            preexec_fn=os.setsid,
+        )
 
         logger.info(f"Static frontend process started with PID: {proc.pid}")
 
@@ -566,6 +709,7 @@ def start_alternative_frontend(port: int, force_kill: bool, logger: logging.Logg
                     logger.error(f"Static frontend log content:\n{log_content}")
             except Exception as log_read_error:
                 logger.error(f"Could not read frontend log: {log_read_error}")
+            _shutdown_process(proc, output_thread, logger)
             return False, None
 
         # Verify it's actually serving
@@ -582,28 +726,29 @@ def start_alternative_frontend(port: int, force_kill: bool, logger: logging.Logg
 
             if response.status_code == 200:
                 logger.info(f"✅ Static frontend health check PASSED on port {port}")
-                process_manager.add_process(proc, str(frontend_log))
+                process_manager.add_process(proc, str(frontend_log), output_thread)
                 return True, proc
             else:
                 logger.error(f"❌ Static frontend health check FAILED: HTTP {response.status_code}")
                 logger.error(f"Response: {response.text[:200]}")
-                proc.terminate()
+                _shutdown_process(proc, output_thread, logger)
                 return False, None
         except ImportError:
             # requests not available, assume it's working
             logger.warning("requests module not available, skipping HTTP health check")
             logger.info(f"Static frontend assumed started on port {port} (health check skipped)")
-            process_manager.add_process(proc, str(frontend_log))
+            process_manager.add_process(proc, str(frontend_log), output_thread)
             return True, proc
         except Exception as e:
             logger.error(f"❌ Static frontend health check EXCEPTION: {type(e).__name__}: {e}")
             logger.debug(f"Health check exception details:", exc_info=True)
-            proc.terminate()
+            _shutdown_process(proc, output_thread, logger)
             return False, None
 
     except Exception as e:
         logger.error(f"❌ Failed to start static frontend process: {type(e).__name__}: {e}")
         logger.debug(f"Static frontend startup exception details:", exc_info=True)
+        _shutdown_process(proc, output_thread, logger)
         return False, None
 
 
