@@ -22,6 +22,13 @@ const APP_STATE = {
     currentStory: null
 };
 
+// Translation state for Hebrew word translations
+const TRANSLATION_STATE = {
+    cache: new Map(), // word -> translation cache
+    currentTranslations: new Map(), // DOM element -> original text
+    isTranslating: false
+};
+
 // DOM elements
 const ELEMENTS = {
     themeCards: null,
@@ -134,6 +141,21 @@ function setupEventListeners() {
     // Debug panel controls
     ELEMENTS.debugShowButton.addEventListener('click', showDebugPanel);
     ELEMENTS.debugToggle.addEventListener('click', hideDebugPanel);
+
+    // Translation event listeners - use event delegation for dynamically created story words
+    document.addEventListener('dblclick', function(event) {
+        if (event.target.classList.contains('story-word')) {
+            handleWordDoubleClick(event);
+        }
+    });
+
+    // Document click to restore all translations to English
+    document.addEventListener('click', function(event) {
+        // Don't restore if clicking on a story word or its parent elements
+        if (!event.target.closest('.story-word')) {
+            restoreAllTranslations();
+        }
+    });
 
     // Initialize default length selection
     const defaultLength = document.querySelector('input[name="length"]:checked');
@@ -354,6 +376,160 @@ function getThemeEmoji(theme) {
  */
 function capitalizeFirst(str) {
     return str.charAt(0).toUpperCase() + str.slice(1).replace('-', ' ');
+}
+
+/**
+ * Convert text to clickable words for Hebrew translation
+ * Linus approach: Simple, efficient, works every time
+ */
+function makeTextClickable(text) {
+    if (!text || typeof text !== 'string') return text;
+
+    // Split text preserving spaces and punctuation
+    const words = text.split(/(\s+)/);
+
+    return words.map((word, index) => {
+        // Skip whitespace
+        if (/^\s+$/.test(word)) return word;
+
+        // Extract clean word for translation (no punctuation)
+        const cleanWord = word.replace(/[^\w'-]/g, '').toLowerCase();
+
+        // Skip very short words or non-words
+        if (cleanWord.length < 2) return word;
+
+        // Create clickable word span
+        return `<span class="story-word" data-original="${word}" data-clean="${cleanWord}" data-index="${index}" title="Double-click to translate to Hebrew">${word}</span>`;
+    }).join('');
+}
+
+/**
+ * Handle double-click on word for Hebrew translation
+ */
+async function handleWordDoubleClick(event) {
+    const wordElement = event.target;
+    const cleanWord = wordElement.dataset.clean;
+    const originalText = wordElement.dataset.original;
+
+    if (!cleanWord || cleanWord.length < 2) return;
+
+    // Prevent event bubbling to avoid document click
+    event.stopPropagation();
+
+    debugLog(`🔤 Word double-clicked: "${cleanWord}"`);
+
+    // If already translated, restore to English
+    if (TRANSLATION_STATE.currentTranslations.has(wordElement)) {
+        restoreWordTranslation(wordElement);
+        return;
+    }
+
+    // Show loading state
+    wordElement.classList.add('story-word-loading');
+    wordElement.style.opacity = '0.6';
+
+    try {
+        const translation = await getHebrewTranslation(cleanWord);
+        showInlineTranslation(wordElement, translation, originalText);
+        debugLog(`✅ Translation displayed: "${cleanWord}" -> "${translation}"`);
+    } catch (error) {
+        errorLog(`❌ Translation failed for "${cleanWord}":`, error);
+        showTranslationError(wordElement, `Translation failed for "${cleanWord}"`);
+    } finally {
+        wordElement.classList.remove('story-word-loading');
+        wordElement.style.opacity = '1';
+    }
+}
+
+/**
+ * Get Hebrew translation for word using backend API
+ */
+async function getHebrewTranslation(word) {
+    // Check cache first - because we're not idiots
+    if (TRANSLATION_STATE.cache.has(word)) {
+        debugLog(`📋 Cache hit for word: "${word}"`);
+        return TRANSLATION_STATE.cache.get(word);
+    }
+
+    debugLog(`🌐 Fetching translation for: "${word}"`);
+
+    const response = await fetch(`${CONFIG.apiBaseUrl}/translate`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ word: word }),
+        timeout: CONFIG.requestTimeout
+    });
+
+    if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || `HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const result = await response.json();
+    const translation = result.translation;
+
+    // Cache the result
+    TRANSLATION_STATE.cache.set(word, translation);
+    debugLog(`💾 Translation cached: "${word}" -> "${translation}"`);
+
+    return translation;
+}
+
+/**
+ * Show Hebrew translation inline replacing English word
+ */
+function showInlineTranslation(wordElement, translation, originalText) {
+    // Store original text for restoration
+    TRANSLATION_STATE.currentTranslations.set(wordElement, originalText);
+
+    // Replace with Hebrew translation
+    wordElement.textContent = translation;
+    wordElement.classList.add('story-word-translated');
+    wordElement.style.color = '#4F46E5'; // Blue to indicate Hebrew
+    wordElement.style.fontWeight = 'bold';
+    wordElement.style.direction = 'rtl'; // Right-to-left for Hebrew
+    wordElement.title = `Hebrew: ${translation}\nClick to restore: ${originalText}`;
+}
+
+/**
+ * Restore word from Hebrew back to English
+ */
+function restoreWordTranslation(wordElement) {
+    const originalText = TRANSLATION_STATE.currentTranslations.get(wordElement);
+    if (originalText) {
+        wordElement.textContent = originalText;
+        wordElement.classList.remove('story-word-translated');
+        wordElement.style.color = '';
+        wordElement.style.fontWeight = '';
+        wordElement.style.direction = '';
+        wordElement.title = 'Double-click to translate to Hebrew';
+        TRANSLATION_STATE.currentTranslations.delete(wordElement);
+        debugLog(`🔄 Word restored to English: "${originalText}"`);
+    }
+}
+
+/**
+ * Restore all translated words back to English when clicking outside
+ */
+function restoreAllTranslations() {
+    TRANSLATION_STATE.currentTranslations.forEach((originalText, wordElement) => {
+        restoreWordTranslation(wordElement);
+    });
+    debugLog(`🔄 All translations restored to English`);
+}
+
+/**
+ * Show translation error message
+ */
+function showTranslationError(wordElement, message) {
+    wordElement.style.color = '#EF4444'; // Red for error
+    wordElement.title = message;
+    setTimeout(() => {
+        wordElement.style.color = '';
+        wordElement.title = 'Double-click to translate to Hebrew';
+    }, 3000);
 }
 
 /**
@@ -753,7 +929,7 @@ function showStoryInStoryboard(story) {
 
                         <!-- Text Panel -->
                         <div class="scene-content p-6">
-                            <p class="scene-text text-gray-800 leading-relaxed text-base mb-4">${scene.text}</p>
+                            <p class="scene-text text-gray-800 leading-relaxed text-base mb-4">${makeTextClickable(scene.text)}</p>
 
                             <!-- Vocabulary Highlights -->
                             ${scene.key_vocabulary && scene.key_vocabulary.length > 0 ? `
@@ -1010,7 +1186,7 @@ function showStoryInOriginalLayout(story) {
             </div>
 
             <div class="story-content bg-gray-50 rounded-xl p-6 mb-6">
-                <p class="text-gray-800 leading-relaxed text-lg">${story.content || story.englishText || 'Story content not available'}</p>
+                <p class="text-gray-800 leading-relaxed text-lg">${makeTextClickable(story.content || story.englishText || 'Story content not available')}</p>
             </div>
 
             ${story.vocabulary_words && story.vocabulary_words.length > 0 ? `

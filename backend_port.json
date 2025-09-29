@@ -1,0 +1,9 @@
+{
+  "port": 5002,
+  "host": "0.0.0.0",
+  "base_url": "http://0.0.0.0:5002",
+  "api_url": "http://0.0.0.0:5002/api",
+  "health_url": "http://0.0.0.0:5002/api/health",
+  "timestamp": 1759092187.6210644,
+  "pid": 298160
+}

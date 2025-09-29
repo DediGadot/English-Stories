@@ -143,6 +143,37 @@
             font-family: 'Fredoka One', cursive;
             color: var(--charcoal);
         }
+
+        /* Hebrew Translation Styles - Linus style: minimal, functional */
+        .story-word {
+            cursor: pointer;
+            padding: 1px 2px;
+            border-radius: 3px;
+            transition: all 0.2s ease;
+            display: inline;
+        }
+
+        .story-word:hover {
+            background-color: rgba(255, 235, 59, 0.3);
+            transform: scale(1.02);
+        }
+
+        .story-word-loading {
+            background-color: rgba(79, 70, 229, 0.1);
+            animation: pulse 1s infinite;
+        }
+
+        .story-word-translated {
+            background-color: rgba(79, 70, 229, 0.1);
+            border-bottom: 2px solid #4F46E5;
+            font-weight: bold;
+            color: #4F46E5;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
     </style>
 </head>
 <body>
