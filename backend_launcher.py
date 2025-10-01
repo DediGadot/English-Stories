@@ -72,10 +72,11 @@ def main():
                 yaml.dump(config, f)
             logger.debug("Temporary config file written successfully")
 
-            # Log the content for debugging
+            # Log the content for debugging (truncated for performance)
             with open(temp_config_file, 'r') as f:
                 temp_content = f.read()
-                logger.debug(f"Temporary config content:\n{temp_content}")
+                content_preview = temp_content[:500] + "..." if len(temp_content) > 500 else temp_content
+                logger.debug(f"Temporary config content (first 500 chars):\n{content_preview}")
         except Exception as e:
             logger.error(f"Failed to write temporary config: {e}")
             raise
@@ -119,10 +120,14 @@ def main():
         from backend.app import run_development_server
         logger.debug("Backend app module imported successfully")
         logger.info("Calling run_development_server()...")
+        sys.stdout.flush()
+        sys.stderr.flush()
         run_development_server()
     except Exception as e:
         logger.error(f"Failed to start backend application: {e}")
         logger.exception("Backend startup exception:")
+        import traceback
+        traceback.print_exc()
         raise
 
 if __name__ == "__main__":

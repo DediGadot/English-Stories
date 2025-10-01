@@ -186,16 +186,16 @@ def setup_logging(log_dir: Path) -> logging.Logger:
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     log_file = log_dir / f"runner_{timestamp}.log"
 
-    # Configure ultra-verbose logging format
-    verbose_format = (
-        '%(asctime)s.%(msecs)03d [%(levelname)-8s] '
-        '%(name)-20s %(filename)s:%(lineno)d %(funcName)s() - %(message)s'
+    # Configure logging format
+    log_format = (
+        '%(asctime)s [%(levelname)-8s] '
+        '%(name)s - %(message)s'
     )
 
-    # Configure root logger with DEBUG level
+    # Configure root logger with INFO level (DEBUG for file only)
     logging.basicConfig(
-        level=logging.DEBUG,
-        format=verbose_format,
+        level=logging.INFO,
+        format=log_format,
         datefmt='%Y-%m-%d %H:%M:%S',
         handlers=[
             logging.FileHandler(log_file),
@@ -203,12 +203,19 @@ def setup_logging(log_dir: Path) -> logging.Logger:
         ]
     )
 
-    # Set all loggers to DEBUG
-    logging.getLogger().setLevel(logging.DEBUG)
+    # Set file handler to DEBUG for detailed logs
+    file_handler = logging.FileHandler(log_file)
+    file_handler.setLevel(logging.DEBUG)
+    verbose_format = (
+        '%(asctime)s.%(msecs)03d [%(levelname)-8s] '
+        '%(name)-20s %(filename)s:%(lineno)d %(funcName)s() - %(message)s'
+    )
+    file_handler.setFormatter(logging.Formatter(verbose_format, datefmt='%Y-%m-%d %H:%M:%S'))
+    logging.getLogger().addHandler(file_handler)
 
-    # Make urllib3 and requests more verbose
-    logging.getLogger("urllib3").setLevel(logging.DEBUG)
-    logging.getLogger("requests").setLevel(logging.DEBUG)
+    # Set third-party loggers to WARNING to reduce noise
+    logging.getLogger("urllib3").setLevel(logging.WARNING)
+    logging.getLogger("requests").setLevel(logging.WARNING)
 
     logger = logging.getLogger(__name__)
     logger.info(f"Ultra-verbose logging initialized: {log_file}")
@@ -423,8 +430,8 @@ def start_backend(port: int, force_kill: bool, logger: logging.Logger,
         logger.debug(f"Process object: {proc}")
 
         # Give it a moment to start
-        logger.debug("Waiting 2 seconds for backend to initialize...")
-        time.sleep(2)
+        logger.debug("Waiting 5 seconds for backend to initialize...")
+        time.sleep(5)
 
         poll_result = proc.poll()
         logger.debug(f"Process poll result after 2s: {poll_result}")

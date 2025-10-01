@@ -12,7 +12,7 @@ from typing import Any, Dict
 from flask import current_app
 
 from sqlalchemy import (Column, DateTime, ForeignKey, Index, Integer, String,
-                        Text, JSON)
+                        Text, JSON, Float, Boolean)
 from sqlalchemy.orm import declarative_base, scoped_session
 from sqlalchemy.orm import relationship, validates
 from sqlalchemy.sql import func
@@ -195,6 +195,22 @@ class Story(Base):
 
         return word_count_range["min"] <= word_count <= word_count_range["max"]
 
+    def has_scenes(self) -> bool:
+        """Check if story has scene data"""
+        return bool(self.scenes)
+
+    def needs_illustrations(self) -> bool:
+        """Check if story has scenes that need illustrations"""
+        if not self.has_scenes():
+            return False
+        return any(scene.needs_illustration() for scene in self.scenes)
+
+    def get_scenes_needing_illustrations(self) -> list:
+        """Get list of scenes that need illustration generation"""
+        if not self.has_scenes():
+            return []
+        return [scene for scene in self.scenes if scene.needs_illustration()]
+
     def __repr__(self) -> str:
         return (
             f"<Story(id={self.id}, topic='{self.topic}', age={self.age}, "
@@ -214,6 +230,8 @@ class StoryScene(Base):
     visual_description = Column(Text, nullable=True)
     key_vocabulary = Column(JSON, nullable=True)  # List of important words for this scene
     illustration_url = Column(String, nullable=True)  # URL to generated illustration
+    illustration_generated = Column(Boolean, default=False, nullable=False)  # Track if illustration exists
+    illustration_attempted_at = Column(DateTime, nullable=True)  # Track generation attempts
     created_at = Column(DateTime, default=func.now(), nullable=False)
 
     # Relationship to story
@@ -266,13 +284,165 @@ class StoryScene(Base):
             "visual_description": self.visual_description,
             "key_vocabulary": self.key_vocabulary or [],
             "illustration_url": self.illustration_url,
+            "illustration_generated": self.illustration_generated,
+            "illustration_attempted_at": self.illustration_attempted_at.isoformat() if self.illustration_attempted_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+    def needs_illustration(self) -> bool:
+        """Check if scene needs illustration generation"""
+        # No illustration URL and hasn't been attempted yet
+        return not self.illustration_url and not self.illustration_generated and not self.illustration_attempted_at
+
+    def mark_illustration_attempted(self):
+        """Mark that illustration generation was attempted"""
+        from datetime import datetime
+        self.illustration_attempted_at = datetime.utcnow()
+
+    def mark_illustration_generated(self, url: str):
+        """Mark that illustration was successfully generated"""
+        from datetime import datetime
+        self.illustration_url = url
+        self.illustration_generated = True
+        self.illustration_attempted_at = datetime.utcnow()
 
     def __repr__(self) -> str:
         return (
             f"<StoryScene(id={self.id}, story_id={self.story_id}, "
             f"scene_number={self.scene_number})>"
+        )
+
+
+class StoryCache(Base):
+    """Story cache for topic/age combinations to avoid duplicate API calls"""
+
+    __tablename__ = "story_cache"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    topic_normalized = Column(String, nullable=False)  # Normalized topic for matching
+    age = Column(Integer, nullable=False)
+    story_id = Column(Integer, ForeignKey("stories.id"), nullable=False)
+    cache_key = Column(String, nullable=False, unique=True)  # MD5 hash of topic+age
+    hit_count = Column(Integer, default=0, nullable=False)  # Track usage
+    last_accessed = Column(DateTime, default=func.now(), nullable=False)
+    created_at = Column(DateTime, default=func.now(), nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)  # For soft delete
+
+    # Relationship to the cached story
+    story = relationship("Story", backref="cache_entries")
+
+    # Indexes for performance
+    __table_args__ = (
+        Index("idx_cache_key", "cache_key"),
+        Index("idx_cache_topic_age", "topic_normalized", "age"),
+        Index("idx_cache_created", "created_at"),
+        Index("idx_cache_active", "is_active"),
+    )
+
+    @validates("topic_normalized")
+    def validate_topic_normalized(self, key: str, topic: str) -> str:
+        """Validate normalized topic"""
+        if not topic or not topic.strip():
+            raise ValueError("Topic cannot be empty")
+        return topic.strip().lower()
+
+    @validates("age")
+    def validate_age(self, key: str, age: int) -> int:
+        """Validate age"""
+        if not isinstance(age, int):
+            raise ValueError("Age must be an integer")
+        if age < 3 or age > 99:
+            raise ValueError("Age must be between 3 and 99")
+        return age
+
+    def is_expired(self) -> bool:
+        """Check if cache entry is expired based on TTL"""
+        if not self.created_at:
+            return True
+
+        config = get_config()
+        cache_ttl = config.get("story_generation", {}).get("cache_ttl", 3600)  # Default 1 hour
+
+        age_seconds = (datetime.utcnow() - self.created_at).total_seconds()
+        return age_seconds > cache_ttl
+
+    def update_hit_count(self) -> None:
+        """Update hit count and last accessed time"""
+        self.hit_count += 1
+        self.last_accessed = datetime.utcnow()
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert cache entry to dictionary"""
+        return {
+            "id": self.id,
+            "topic_normalized": self.topic_normalized,
+            "age": self.age,
+            "story_id": self.story_id,
+            "cache_key": self.cache_key,
+            "hit_count": self.hit_count,
+            "last_accessed": self.last_accessed.isoformat() if self.last_accessed else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "is_expired": self.is_expired(),
+            "is_active": self.is_active,
+        }
+
+    @classmethod
+    def cleanup_expired(cls, session) -> int:
+        """Remove expired cache entries"""
+        config = get_config()
+        cache_ttl = config.get("story_generation", {}).get("cache_ttl", 3600)
+
+        cutoff_time = datetime.utcnow() - timedelta(seconds=cache_ttl)
+        expired_count = session.query(cls).filter(
+            cls.created_at < cutoff_time,
+            cls.is_active == True
+        ).count()
+
+        # Soft delete expired entries
+        session.query(cls).filter(
+            cls.created_at < cutoff_time,
+            cls.is_active == True
+        ).update({"is_active": False})
+        session.commit()
+
+        return expired_count
+
+    @classmethod
+    def find_cached_story(cls, session, topic: str, age: int, age_flexibility: int = 0):
+        """Find a cached story for the given topic and age with optional flexibility"""
+        from backend.services.cache_service import CacheKeyService
+
+        cache_service = CacheKeyService()
+        normalized_topic = cache_service.normalize_topic(topic)
+
+        # Build query with appropriate age filter
+        if age_flexibility > 0:
+            # Use age flexibility range
+            query = session.query(cls).filter(
+                cls.topic_normalized == normalized_topic,
+                cls.age.between(age - age_flexibility, age + age_flexibility),
+                cls.is_active == True
+            )
+        else:
+            # Exact age match only
+            query = session.query(cls).filter(
+                cls.topic_normalized == normalized_topic,
+                cls.age == age,
+                cls.is_active == True
+            )
+
+        # Get the most recently cached entry
+        cache_entry = query.order_by(cls.created_at.desc()).first()
+
+        if cache_entry and not cache_entry.is_expired():
+            return cache_entry
+
+        return None
+
+    def __repr__(self) -> str:
+        return (
+            f"<StoryCache(id={self.id}, topic='{self.topic_normalized}', "
+            f"age={self.age}, hits={self.hit_count})>"
         )
 
 

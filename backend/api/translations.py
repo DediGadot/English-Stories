@@ -114,7 +114,7 @@ def find_cached_translation(word: str, session: Session) -> Optional[Translation
     # Remove expired translation
     if translation and translation.is_expired():
         session.delete(translation)
-        session.commit()
+        # Note: Commit handled by caller's context manager
 
     return None
 

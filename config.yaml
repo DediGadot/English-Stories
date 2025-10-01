@@ -86,7 +86,13 @@ story_generation:
 
   # Generation parameters
   cache_enabled: true
-  cache_ttl: 3600  # 1 hour in seconds
+  cache_ttl: 999999999  # Infinite cache (never expire)
+
+  # Cache strategy configuration
+  cache_strategy: "intelligent"  # Options: intelligent, strict, disabled
+  cache_max_entries: 1000  # Maximum cache entries to maintain
+  cache_age_flexibility: 1  # ±1 year age matching for intelligent mode
+  cache_topic_similarity_threshold: 0.8  # Similarity threshold for fuzzy matching
 
 # Translation service configuration
 translation:
@@ -110,12 +116,14 @@ translation:
 # Illustration service configuration
 illustration:
   enabled: true
-  provider: "openai"
+  provider: "fal_ai"  # "openai", "fal_ai"
+  model: "fal-ai/flux/schnell"  # For fal.ai: "fal-ai/flux/schnell", "fal-ai/flux/dev" | For OpenAI: "dall-e-2", "dall-e-3", "gpt-image-1"
 
   # Image generation settings
-  default_size: "1024x1024"
-  quality: "standard"  # "standard" or "hd"
-  style: "vivid"       # "natural" or "vivid" (more cartoon-like)
+  default_size: "1024x1024"  # "1024x1024", "1024x1536", "1536x1024"
+  quality: "medium"  # For gpt-image-1: "low", "medium", "high" | For dall-e-3: "standard", "hd"
+  style: "vivid"       # "natural" or "vivid" (DALL-E 3 only)
+  output_format: "png"  # "png", "jpeg", "webp" (gpt-image-1 only)
 
   # Safety and filtering
   safety_enabled: true

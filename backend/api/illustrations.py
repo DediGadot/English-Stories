@@ -8,8 +8,9 @@ Handles AI-powered image generation with safety filters and fallback systems.
 import logging
 import time
 from typing import Any, Dict
+from pathlib import Path
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, request, send_from_directory
 
 from backend.config import get_config
 from backend.services.illustration_service import IllustrationError, IllustrationService
@@ -305,5 +306,47 @@ def optimize_illustration():
         logger.error(f"Error optimizing illustration: {e}")
         return jsonify({
             "error": "Optimization failed",
+            "message": str(e)
+        }), 500
+
+
+@illustrations_bp.route("/illustrations/<filename>", methods=["GET"])
+def serve_illustration(filename: str):
+    """
+    Serve locally stored illustration files
+
+    This endpoint serves images that were downloaded and stored locally
+    from OpenAI or other image generation services to avoid expiring URLs.
+    """
+    try:
+        # Security: Validate filename to prevent directory traversal
+        if not filename or '/' in filename or '..' in filename:
+            return jsonify({"error": "Invalid filename"}), 400
+
+        # Only allow image files
+        if not filename.endswith(('.png', '.jpg', '.jpeg', '.gif', '.webp')):
+            return jsonify({"error": "Invalid file type"}), 400
+
+        # Get illustrations directory
+        illustrations_dir = Path("frontend/public/illustrations")
+
+        # Check if file exists
+        file_path = illustrations_dir / filename
+        if not file_path.exists():
+            logger.warning(f"Illustration file not found: {filename}")
+            return jsonify({"error": "File not found"}), 404
+
+        # Serve the file
+        logger.info(f"Serving illustration: {filename}")
+        return send_from_directory(
+            str(illustrations_dir.absolute()),
+            filename,
+            mimetype='image/png'
+        )
+
+    except Exception as e:
+        logger.error(f"Error serving illustration {filename}: {e}")
+        return jsonify({
+            "error": "Failed to serve illustration",
             "message": str(e)
         }), 500

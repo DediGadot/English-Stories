@@ -106,7 +106,56 @@ def create_story():
         except ValueError as e:
             return jsonify({"error": str(e)}), 400
 
-        logger.info(f"Creating story for topic '{topic}', age {age}")
+        # Check for force refresh flag
+        force_refresh = data.get("force_refresh", False)
+
+        logger.info(f"Creating story for topic '{topic}', age {age}, force_refresh={force_refresh}")
+
+        # Check cache first (unless force refresh is requested)
+        if not force_refresh:
+            with get_db_session() as session:
+                from backend.services.cache_service import StoryCacheManager
+                cache_manager = StoryCacheManager(session)
+
+                # Cache service now handles scene loading and lazy illustration generation
+                cached_story = cache_manager.find_cached_story(
+                    topic,
+                    age,
+                    use_flexibility=True,
+                    ensure_illustrations=True  # Enable lazy illustration loading
+                )
+
+                if cached_story:
+                    # Commit any lazy-generated illustrations
+                    session.commit()
+
+                    # Add metadata if not present
+                    if "scenes" in cached_story and cached_story["scenes"]:
+                        # Extract vocabulary from scenes if not already present
+                        if "vocabulary_words" not in cached_story:
+                            vocab_set = set()
+                            for scene in cached_story["scenes"]:
+                                if scene.get("key_vocabulary"):
+                                    vocab_set.update(scene["key_vocabulary"])
+                            cached_story["vocabulary_words"] = list(vocab_set)
+
+                        # Add title if not present
+                        if "title" not in cached_story:
+                            cached_story["title"] = f"{topic.title()} Adventure"
+
+                        # Add estimated reading time if not present
+                        if "estimated_reading_time" not in cached_story:
+                            word_count = cached_story.get("word_count", 0)
+                            cached_story["estimated_reading_time"] = max(1, word_count // 200)
+
+                    scene_count = len(cached_story.get("scenes", []))
+                    logger.info(
+                        f"Returning cached story #{cached_story['id']} with {scene_count} scenes "
+                        f"(illustrations: {'generated' if scene_count > 0 else 'none'})"
+                    )
+                    return jsonify(cached_story), 200
+
+        logger.info(f"Cache miss or force refresh - generating new story for topic '{topic}', age {age}")
 
         # Generate story using OpenAI with scene support
         try:
@@ -254,10 +303,31 @@ def create_story():
                 result["title"] = story_data.get("title", f"{topic.title()} Adventure")
                 result["estimated_reading_time"] = story_data.get("estimated_reading_time", 1)
 
+                # Cache the newly created story
+                logger.info(f"DEBUG: About to cache story ID {story.id} for topic '{topic}', age {age}")
+                from backend.services.cache_service import StoryCacheManager
+                cache_manager = StoryCacheManager(session)
+                cache_result = cache_manager.cache_story(topic, age, story.id)
+                logger.info(f"DEBUG: cache_story() returned: {cache_result}")
+                if cache_result:
+                    logger.info(f"Cached new story ID {story.id} for topic '{topic}', age {age}")
+                    result["cache_hit"] = False
+                    result["cache_info"] = {"cached": True, "cache_id": None}
+                else:
+                    logger.warning(f"cache_story() returned False for story ID {story.id}")
+
+                # Clear scene data to prevent memory leak with detached ORM objects
+                scenes_data.clear()
+
+                # Commit transaction before returning
+                logger.info(f"DEBUG: About to commit session for story ID {story.id}")
+                session.commit()
+                logger.info(f"DEBUG: Session committed successfully for story ID {story.id}")
+
             logger.info(
                 (
                     f"Enhanced story created successfully: ID {story.id}, "
-                    f"{len(scenes_data)} scenes, {len(story_content.split())} words"
+                    f"scenes count preserved in result, {len(story_content.split())} words"
                 )
             )
             return jsonify(result), 201
@@ -500,6 +570,91 @@ def get_story_stats():
                 {
                     "error": "Failed to get statistics",
                     "message": "Unable to retrieve story statistics",
+                }
+            ),
+            500,
+        )
+
+
+@stories_bp.route("/stories/cache/stats", methods=["GET"])
+def get_cache_stats():
+    """Get cache statistics"""
+    try:
+        with get_db_session() as session:
+            from backend.services.cache_service import StoryCacheManager
+            cache_manager = StoryCacheManager(session)
+            stats = cache_manager.get_cache_statistics()
+
+            logger.info("Retrieved cache statistics")
+            return jsonify(stats), 200
+
+    except Exception as e:
+        logger.error(f"Error getting cache stats: {e}")
+        return (
+            jsonify(
+                {
+                    "error": "Failed to get cache statistics",
+                    "message": str(e),
+                }
+            ),
+            500,
+        )
+
+
+@stories_bp.route("/stories/cache/invalidate", methods=["DELETE"])
+def invalidate_cache():
+    """Invalidate cache entries"""
+    try:
+        # Get optional filters from query params
+        topic = request.args.get("topic", type=str)
+        age = request.args.get("age", type=int)
+
+        with get_db_session() as session:
+            from backend.services.cache_service import StoryCacheManager
+            cache_manager = StoryCacheManager(session)
+            count = cache_manager.invalidate_cache(topic, age)
+
+            message = f"Invalidated {count} cache entries"
+            if topic:
+                message += f" for topic '{topic}'"
+            if age is not None:
+                message += f" for age {age}"
+
+            logger.info(message)
+            return jsonify({"message": message, "invalidated": count}), 200
+
+    except Exception as e:
+        logger.error(f"Error invalidating cache: {e}")
+        return (
+            jsonify(
+                {
+                    "error": "Failed to invalidate cache",
+                    "message": str(e),
+                }
+            ),
+            500,
+        )
+
+
+@stories_bp.route("/stories/cache/cleanup", methods=["POST"])
+def cleanup_cache():
+    """Clean up expired cache entries"""
+    try:
+        with get_db_session() as session:
+            from backend.models import StoryCache
+            expired_count = StoryCache.cleanup_expired(session)
+
+            message = f"Cleaned up {expired_count} expired cache entries"
+            logger.info(message)
+            return jsonify({"message": message, "cleaned": expired_count}), 200
+
+    except Exception as e:
+        logger.error(f"Error cleaning cache: {e}")
+        return (
+            jsonify(
+                {
+                    "error": "Failed to clean cache",
+                    "message": str(e),
                 }
             ),
             500,

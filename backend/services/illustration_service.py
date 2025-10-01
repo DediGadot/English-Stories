@@ -16,6 +16,7 @@ from urllib.parse import urljoin
 import requests
 from PIL import Image
 from flask import current_app
+import fal_client
 
 from backend.config import get_config
 
@@ -37,12 +38,23 @@ class IllustrationService:
         # Image generation settings
         self.enabled = self.illustration_config.get("enabled", False)
         self.provider = self.illustration_config.get("provider", "openai")
-        self.api_key = os.getenv("OPENAI_API_KEY") if self.provider == "openai" else None
+
+        # API keys for different providers
+        if self.provider == "openai":
+            self.api_key = os.getenv("OPENAI_API_KEY")
+        elif self.provider == "fal_ai":
+            self.api_key = os.getenv("FAL_KEY")
+        else:
+            self.api_key = None
 
         # Image settings
         self.default_size = self.illustration_config.get("default_size", "1024x1024")
         self.quality = self.illustration_config.get("quality", "standard")
         self.style = self.illustration_config.get("style", "natural")
+
+        # Model selection (dall-e-2, dall-e-3, gpt-image-1)
+        self.model = self.illustration_config.get("model", "dall-e-3")
+        self.output_format = self.illustration_config.get("output_format", "png")
 
         # Safety and filtering
         self.safety_enabled = self.illustration_config.get("safety_enabled", True)
@@ -194,6 +206,8 @@ class IllustrationService:
         try:
             if self.provider == "openai":
                 return self._generate_with_openai(prompt)
+            elif self.provider == "fal_ai":
+                return self._generate_with_fal_ai(prompt)
             elif self.provider == "stable_diffusion":
                 return self._generate_with_stable_diffusion(prompt)
             else:
@@ -205,7 +219,7 @@ class IllustrationService:
             return None
 
     def _generate_with_openai(self, prompt: str) -> Optional[str]:
-        """Generate image using OpenAI DALL-E"""
+        """Generate image using OpenAI (DALL-E 2/3 or GPT-Image-1)"""
 
         if not self.api_key:
             logger.error("OpenAI API key not configured")
@@ -217,14 +231,33 @@ class IllustrationService:
                 "Content-Type": "application/json"
             }
 
+            # Build request data based on model
             data = {
-                "model": "dall-e-3",
+                "model": self.model,
                 "prompt": prompt,
                 "n": 1,
-                "size": self.default_size,
-                "quality": self.quality,
-                "style": self.style
             }
+
+            # Add model-specific parameters
+            if self.model == "gpt-image-1":
+                # GPT-Image-1 specific parameters
+                data["quality"] = self.quality  # "low", "medium", "high"
+                data["size"] = self.default_size
+                data["output_format"] = self.output_format  # "png", "jpeg", "webp"
+                logger.info(f"Using GPT-Image-1 with quality={self.quality}, format={self.output_format}")
+            elif self.model == "dall-e-3":
+                # DALL-E 3 specific parameters
+                data["size"] = self.default_size
+                data["quality"] = self.quality  # "hd" or "standard"
+                data["style"] = self.style  # "vivid" or "natural"
+                logger.info(f"Using DALL-E 3 with quality={self.quality}, style={self.style}")
+            elif self.model == "dall-e-2":
+                # DALL-E 2 specific parameters
+                data["size"] = self.default_size  # "256x256", "512x512", or "1024x1024"
+                logger.info(f"Using DALL-E 2 with size={self.default_size}")
+            else:
+                logger.error(f"Unknown model: {self.model}")
+                return None
 
             # Add rate limiting
             self._record_request()
@@ -240,9 +273,53 @@ class IllustrationService:
             result = response.json()
 
             if result.get("data") and len(result["data"]) > 0:
-                image_url = result["data"][0]["url"]
-                logger.info("Successfully generated image with OpenAI DALL-E")
-                return image_url
+                # Handle different response formats
+                image_data = result["data"][0]
+
+                # GPT-Image-1 returns b64_json by default, DALL-E returns URL
+                if "b64_json" in image_data:
+                    # GPT-Image-1 returns base64 encoded image
+                    import base64
+                    from pathlib import Path
+                    import uuid
+                    import hashlib
+
+                    b64_string = image_data["b64_json"]
+                    image_bytes = base64.b64decode(b64_string)
+
+                    # Store locally with unique filename
+                    storage_dir = Path("frontend/public/illustrations")
+                    storage_dir.mkdir(parents=True, exist_ok=True)
+
+                    unique_id = uuid.uuid4().hex[:12]
+                    content_hash = hashlib.md5(image_bytes).hexdigest()[:8]
+                    extension = self.output_format if self.model == "gpt-image-1" else "png"
+                    filename = f"scene_{unique_id}_{content_hash}.{extension}"
+                    file_path = storage_dir / filename
+
+                    with open(file_path, 'wb') as f:
+                        f.write(image_bytes)
+
+                    local_url = f"/illustrations/{filename}"
+                    logger.info(f"Successfully generated and stored image with {self.model}: {local_url}")
+                    return local_url
+
+                elif "url" in image_data:
+                    # DALL-E 2/3 returns temporary URL
+                    temporary_url = image_data["url"]
+                    logger.info(f"Successfully generated image with {self.model}")
+
+                    # Download and store image locally (OpenAI URLs expire!)
+                    local_url = self._download_and_store_image(temporary_url)
+                    if local_url:
+                        logger.info(f"Stored image locally: {local_url}")
+                        return local_url
+                    else:
+                        logger.warning("Failed to store image locally, returning temporary URL")
+                        return temporary_url
+                else:
+                    logger.error("No image URL or data in OpenAI response")
+                    return None
             else:
                 logger.error("No image data in OpenAI response")
                 return None
@@ -252,6 +329,63 @@ class IllustrationService:
             return None
         except Exception as e:
             logger.error(f"OpenAI image generation error: {e}")
+            return None
+
+    def _generate_with_fal_ai(self, prompt: str) -> Optional[str]:
+        """Generate image using fal.ai FLUX Schnell"""
+
+        if not self.api_key:
+            logger.error("FAL_KEY environment variable not configured")
+            return None
+
+        try:
+            import hashlib
+            import uuid
+            from pathlib import Path
+
+            logger.info(f"Generating image with fal.ai FLUX Schnell model: {self.model}")
+
+            # Configure fal_client with API key
+            os.environ["FAL_KEY"] = self.api_key
+
+            # Call fal.ai API
+            result = fal_client.subscribe(
+                self.model,  # e.g., "fal-ai/flux/schnell"
+                arguments={
+                    "prompt": prompt,
+                    "num_inference_steps": 4,  # FLUX Schnell optimized for 1-4 steps
+                    "image_size": self.default_size,  # "1024x1024", "1024x1536", etc.
+                }
+            )
+
+            # Extract image URL from result
+            if result and "images" in result and len(result["images"]) > 0:
+                image_data = result["images"][0]
+
+                # fal.ai returns a URL to the generated image
+                if "url" in image_data:
+                    temporary_url = image_data["url"]
+                    logger.info(f"Successfully generated image with fal.ai FLUX")
+
+                    # Download and store image locally (fal.ai URLs may expire)
+                    local_url = self._download_and_store_image(temporary_url)
+                    if local_url:
+                        logger.info(f"Stored image locally: {local_url}")
+                        return local_url
+                    else:
+                        logger.warning("Failed to store image locally, returning temporary URL")
+                        return temporary_url
+                else:
+                    logger.error("No image URL in fal.ai response")
+                    return None
+            else:
+                logger.error("No image data in fal.ai response")
+                return None
+
+        except Exception as e:
+            logger.error(f"fal.ai image generation error: {e}")
+            import traceback
+            traceback.print_exc()
             return None
 
     def _generate_with_stable_diffusion(self, prompt: str) -> Optional[str]:
@@ -327,6 +461,49 @@ class IllustrationService:
 
         # Return requested number of fallback illustrations
         return (fallback_illustrations * ((scene_count // len(fallback_illustrations)) + 1))[:scene_count]
+
+    def _download_and_store_image(self, image_url: str) -> Optional[str]:
+        """
+        Download image from temporary URL and store locally
+
+        Args:
+            image_url: Temporary URL from image generation service
+
+        Returns:
+            Local URL path or None if download failed
+        """
+        try:
+            import hashlib
+            import uuid
+            from pathlib import Path
+
+            # Create illustrations directory
+            storage_dir = Path("frontend/public/illustrations")
+            storage_dir.mkdir(parents=True, exist_ok=True)
+
+            # Download image
+            response = requests.get(image_url, timeout=30)
+            response.raise_for_status()
+
+            # Generate unique filename
+            unique_id = uuid.uuid4().hex[:12]
+            content_hash = hashlib.md5(response.content).hexdigest()[:8]
+            filename = f"scene_{unique_id}_{content_hash}.png"
+            file_path = storage_dir / filename
+
+            # Save image
+            with open(file_path, 'wb') as f:
+                f.write(response.content)
+
+            # Return relative URL for frontend
+            local_url = f"/illustrations/{filename}"
+            logger.info(f"Downloaded and stored image: {local_url}")
+
+            return local_url
+
+        except Exception as e:
+            logger.error(f"Failed to download and store image: {e}")
+            return None
 
     def optimize_image(self, image_url: str, max_size: Tuple[int, int] = (800, 600)) -> Optional[str]:
         """

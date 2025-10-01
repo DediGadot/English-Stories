@@ -510,7 +510,7 @@ class OpenAIService:
                     loop.close()
             except asyncio.TimeoutError:
                 logger.error(f"OpenAI API call timed out after {timeout_seconds + 5} seconds")
-                raise TimeoutError(f"OpenAI API call exceeded {timeout_seconds + 5} seconds")
+                raise OpenAIError(f"Request timeout: OpenAI API call exceeded {timeout_seconds + 5} seconds")
 
         response = self._execute_with_retry(_generate)
 
@@ -870,7 +870,7 @@ If the word cannot be translated or is not a valid English word, respond with "U
                     loop.close()
             except asyncio.TimeoutError:
                 logger.error(f"OpenAI translation call timed out after {timeout_seconds + 5} seconds")
-                raise TimeoutError(f"OpenAI translation call exceeded {timeout_seconds + 5} seconds")
+                raise OpenAIError(f"Request timeout: OpenAI translation call exceeded {timeout_seconds + 5} seconds")
 
         response = self._execute_with_retry(_translate)
 
