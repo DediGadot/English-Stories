@@ -67,6 +67,7 @@ class ConfigService {
         apiBaseUrl: this.apiBaseUrl,
         config: this.config
       });
+      this.initPromise = null;
       console.groupEnd();
       return this.config;
     } catch (error) {
@@ -79,6 +80,7 @@ class ConfigService {
         apiBaseUrl: this.apiBaseUrl,
         config: this.config
       });
+      this.initPromise = null;
       console.groupEnd();
       throw new ConfigurationError(`Configuration initialization failed: ${error.message}`);
     }

@@ -229,10 +229,16 @@ def create_story():
                 scenes_data = []
                 if "scenes" in story_data and story_data["scenes"]:
                     from backend.models import StoryScene
-                    for scene_info in story_data["scenes"]:
+                    for index, scene_info in enumerate(story_data["scenes"], start=1):
+                        raw_scene_number = scene_info.get("scene_number")
+                        scene_number = (
+                            raw_scene_number
+                            if isinstance(raw_scene_number, int) and raw_scene_number >= 1
+                            else index
+                        )
                         scene = StoryScene(
                             story_id=story.id,
-                            scene_number=scene_info.get("scene_number", 0),
+                            scene_number=scene_number,
                             text=scene_info.get("text", ""),
                             visual_description=scene_info.get("visual_description", ""),
                             key_vocabulary=scene_info.get("key_vocabulary", [])

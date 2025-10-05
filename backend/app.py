@@ -18,6 +18,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from backend.api.health import health_bp
+from backend.api.illustrations import illustrations_bp
 from backend.api.stories import stories_bp
 from backend.api.translations import translations_bp
 from backend.config import get_config, init_config
@@ -329,6 +330,7 @@ def _register_error_handlers(app: Flask) -> None:
 def _register_blueprints(app: Flask) -> None:
     """Register API blueprints"""
     app.register_blueprint(health_bp, url_prefix="/api")
+    app.register_blueprint(illustrations_bp, url_prefix="/api")
     app.register_blueprint(stories_bp, url_prefix="/api")
     app.register_blueprint(translations_bp, url_prefix="/api")
 
@@ -469,6 +471,7 @@ def run_development_server() -> None:
                     host,
                 )
                 logger.info(f"Trying alternative port: {new_port}")
+                _write_backend_port_file(new_port, host)
                 app.run(
                     host=host,
                     port=new_port,

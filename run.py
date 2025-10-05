@@ -23,6 +23,24 @@ from datetime import datetime
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+# Load environment variables from .env file if it exists
+def load_env_file():
+    """Load environment variables from .env file"""
+    env_file = Path(__file__).parent / '.env'
+    if env_file.exists():
+        with open(env_file) as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith('#') and '=' in line:
+                    key, value = line.split('=', 1)
+                    # Remove quotes if present
+                    value = value.strip('"').strip("'")
+                    os.environ[key.strip()] = value
+        print(f"Loaded environment variables from {env_file}")
+
+# Load .env on startup
+load_env_file()
+
 
 class ProcessManager:
     """Manages subprocesses like a proper kernel would manage tasks"""

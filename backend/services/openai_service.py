@@ -500,6 +500,11 @@ class OpenAIService:
 
             # Run with asyncio timeout
             try:
+                try:
+                    previous_loop = asyncio.get_event_loop()
+                except RuntimeError:
+                    previous_loop = None
+
                 loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop)
                 try:
@@ -508,6 +513,7 @@ class OpenAIService:
                     )
                 finally:
                     loop.close()
+                    asyncio.set_event_loop(previous_loop)
             except asyncio.TimeoutError:
                 logger.error(f"OpenAI API call timed out after {timeout_seconds + 5} seconds")
                 raise OpenAIError(f"Request timeout: OpenAI API call exceeded {timeout_seconds + 5} seconds")
